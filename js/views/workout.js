@@ -47,6 +47,11 @@ function begin(w) {
   openWorkout();
 }
 
+/** Start a workout from an ad-hoc list of program-like items (used by the generator). */
+export function startCustom({ name, kind = 'strength', items }) {
+  begin({ name, kind, entries: items.map((i) => buildEntry(i.exerciseId, i.sets, i.block, i.note)) });
+}
+
 export function openWorkout() {
   open = true;
   refresh();

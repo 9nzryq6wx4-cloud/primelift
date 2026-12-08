@@ -51,7 +51,10 @@ export function renderHome() {
     <h2 class="section-title">Aujourd’hui</h2>
     ${todays.length ? todays.map((t) => templateCard(t, { start: true })).join('')
       : `<div class="card empty small">Rien de prévu aujourd’hui : repos ou séance libre.</div>`}
-    <button type="button" class="btn btn-secondary btn-block" data-action="start-empty">${icon('plus')} Séance libre</button>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" data-action="gen-open">${icon('spark')} Générer une séance</button>
+      <button type="button" class="btn btn-secondary" data-action="start-empty">${icon('plus')} Séance libre</button>
+    </div>
 
     <h2 class="section-title">Cette semaine</h2>
     <div class="tiles">

@@ -127,7 +127,25 @@ export function deleteExercise(id) {
   const d = data();
   d.exercises = d.exercises.filter((e) => e.id !== id);
   d.templates.forEach((t) => { t.items = t.items.filter((i) => i.exerciseId !== id); });
+  forget(id);
   save();
+}
+
+/** Remember removed ids so the generator never brings them back. */
+function forget(id) {
+  const d = data();
+  d.removedExerciseIds = [...new Set([...(d.removedExerciseIds || []), id])];
+}
+
+/** Returns the library id for a catalogue exercise, adding it to the library on first use. */
+export function ensureExercise(c) {
+  const d = data();
+  const found = d.exercises.find((e) => e.id === c.id) || d.exercises.find((e) => norm(e.name) === norm(c.name));
+  if (found) return found.id;
+  const { id, name, muscle, type, equipment, notes = '' } = c;
+  d.exercises.push({ id, name, muscle, type, equipment, notes });
+  save();
+  return id;
 }
 
 /** Fold a vague/duplicate exercise into another one, history included. */
@@ -143,6 +161,7 @@ export function mergeExercise(fromId, toId) {
   d.templates.forEach((t) => t.items.forEach(swap));
   d.activeWorkout?.entries.forEach(swap);
   d.exercises = d.exercises.filter((e) => e.id !== fromId);
+  forget(fromId);
   save();
 }
 

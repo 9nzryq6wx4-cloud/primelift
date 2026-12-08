@@ -3,6 +3,7 @@ import { initCharts } from './charts.js';
 import { data, profile } from './store.js';
 import { $, actions, binds, closeAllSheets, on, renderSheets, setRefresher } from './ui.js';
 import { renderExercisesTab } from './views/exercises.js';
+import './views/generate.js';
 import { renderHistory } from './views/history.js';
 import { renderHome } from './views/home.js';
 import { renderMore, renderOnboarding } from './views/more.js';

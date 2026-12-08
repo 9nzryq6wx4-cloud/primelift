@@ -11,6 +11,7 @@ Programme de départ repris du PDF « Prime Physique » (Push / Pull / Legs / Up
 - **Séance en direct** : charge et reps de la séance précédente affichées en regard de chaque série, validation ✓, minuteur de repos avec signal sonore, chrono de séance. La séance en cours survit à la fermeture de l’app.
 - **PROG OK automatique** : si toutes les séries de travail ont atteint le haut de la fourchette de reps, l’exercice est signalé « à augmenter ».
 - **En fin de séance** : récapitulatif, records battus, et proposition de reporter les charges utilisées dans le programme (la colonne CHG du PDF).
+- **Générateur de séance** (Accueil ou Programme → Générer) : choisis le type (Push, Pull, Legs, Upper, Full body), la durée (30 à 75 min), l’objectif (force, muscle, sèche), le matériel disponible et les muscles à ménager. La séance suit la méthode du programme Prime Physique : séries de montée en charge (≈ 62 / 83 / 92 %), polyarticulaires puis isolation, circuit core, et respect du temps choisi. Les charges viennent de ton historique (+ une marche si PROG OK, sinon calcul sur le 1RM estimé) ou du programme, avec l’explication affichée. Chaque exercice peut être remplacé ou retiré, puis la séance est démarrée tout de suite ou ajoutée au programme. Les exercices supprimés de la bibliothèque ne sont jamais reproposés.
 - **Historique** : toutes les séances, consultables à tout moment ; modifier, supprimer, refaire une séance, ajouter une séance passée.
 - **Comparer** deux séances côte à côte, avec les écarts de charge, de 1RM estimé et de volume.
 - **Progrès** : courbe par exercice (charge max, 1RM estimé, volume, reps, durée, allure) et records.
@@ -72,6 +73,7 @@ js/
   seed.js               Bibliothèque d’exercices + programme Prime Physique
   stats.js              1RM (Epley), volumes, historique, records, PROG OK, masse grasse
   charts.js             Graphique SVG ligne avec info-bulle tactile
+  generator.js          Générateur par règles : catalogue d’exercices, plans de séance, charges, budget temps
   views/
     home.js             Accueil : semaine, séances du jour, stats
     program.js          Programme + éditeur de séance type
@@ -80,6 +82,7 @@ js/
     progress.js         Courbes par exercice, mensurations, objectifs
     exercises.js        Onglet Exercices : recherche, filtres, création, fusion, suppression
     admin.js            Mode admin : sports et couleurs
+    generate.js         Écran du générateur (options, aperçu, démarrer / ajouter au programme)
     more.js             Profil, profils amis, réglages, sauvegarde, onboarding
 ```
 

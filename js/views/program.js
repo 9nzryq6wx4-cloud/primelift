@@ -59,7 +59,8 @@ export function renderProgram() {
       ${list.length ? list.map((t) => templateCard(t)).join('') : '<p class="muted small rest-day">Repos</p>'}
     </section>`;
   };
-  return `<header class="page-head"><h1 class="large-title">Programme</h1></header>
+  return `<header class="page-head"><h1 class="large-title">Programme</h1>
+      <button type="button" class="btn btn-primary btn-sm" data-action="gen-open">${icon('spark')} Générer</button></header>
     <p class="muted lead">Ta semaine type. Touche une séance pour régler exercices, séries, reps et charges.</p>
     ${DAYS.map((d, i) => section(i + 1, d)).join('')}
     ${section(0, 'Non planifiées')}`;
