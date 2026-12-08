@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232327"/>
+      <stop offset="1" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE55C"/>
+      <stop offset="1" stop-color="#FFB300"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- Rising progress bars -->
+  <g fill="#FFD60A" opacity="0.16">
+    <rect x="214" y="610" width="140" height="200" rx="28"/>
+    <rect x="442" y="480" width="140" height="330" rx="28"/>
+    <rect x="670" y="330" width="140" height="480" rx="28"/>
+  </g>
+  <!-- Dumbbell, tilted upward -->
+  <g transform="rotate(-30 512 512)" fill="url(#gold)">
+    <rect x="226" y="492" width="572" height="40" rx="20"/>
+    <rect x="226" y="482" width="34" height="60" rx="14"/>
+    <rect x="764" y="482" width="34" height="60" rx="14"/>
+    <rect x="264" y="412" width="56" height="200" rx="22"/>
+    <rect x="330" y="372" width="66" height="280" rx="24"/>
+    <rect x="628" y="372" width="66" height="280" rx="24"/>
+    <rect x="704" y="412" width="56" height="200" rx="22"/>
+  </g>
+</svg>
