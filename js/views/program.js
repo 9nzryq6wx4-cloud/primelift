@@ -109,7 +109,7 @@ function itemEditor(t, it, idx) {
     ${itemHead(t, it, idx)}
     <div class="sets-head tpl-grid"><span>Série</span><span>${f1.label}</span><span>${f2.key === 'reps' ? 'Reps cible' : f2.label}</span><span></span></div>
     ${it.sets.map((s, j) => `<div class="set-row tpl-grid ${s.warmup ? 'warm' : ''}">
-      <button type="button" class="set-tag" data-action="tpl-toggle-warm" data-idx="${idx}" data-j="${j}" aria-label="Échauffement oui/non">${s.warmup ? 'É' : ++n}</button>
+      <button type="button" class="set-tag" data-action="tpl-toggle-warm" data-idx="${idx}" data-j="${j}" aria-label="Montée en charge oui/non">${s.warmup ? icon('flame') : ++n}</button>
       ${setInput(idx, j, f1, s)}${setInput(idx, j, f2, s)}
       <button type="button" class="icon-btn" data-action="tpl-remove-set" data-idx="${idx}" data-j="${j}" aria-label="Supprimer la série">${icon('x')}</button>
     </div>`).join('')}
@@ -191,7 +191,7 @@ function editorView() {
     <label class="field"><span>Notes</span><textarea rows="2" data-bind="tpl" data-field="notes" placeholder="Consignes…">${esc(t.notes || '')}</textarea></label>
   </div>
   ${strength ? `<p class="totals">Total : ${totalSetCount(t)} séries · <strong>${workSetCount(t)} hors échauffement</strong>
-    <span class="muted small">— touche le numéro d’une série pour la passer en échauffement (É). « Format » transforme un bloc en circuit (tours, EMOM, AMRAP…).</span></p>` : ''}
+    <span class="muted small">— touche le numéro d’une série pour la passer en montée en charge (flamme). « Format » transforme un bloc en circuit (tours, EMOM, AMRAP…).</span></p>` : ''}
   ${blocks}
   <button type="button" class="btn btn-secondary btn-block" data-action="tpl-add-item">${icon('plus')} Ajouter un exercice</button>
   <div class="split-actions">

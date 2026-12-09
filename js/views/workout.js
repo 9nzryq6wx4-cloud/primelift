@@ -7,7 +7,7 @@ import {
   blockCfg, emomStations, FORMATS, groupBlocks, loadHint, restCategory, restSeconds,
 } from '../training.js';
 import {
-  $, bind, choiceSheet, closeAllSheets, closeSheet, commit, confirmSheet, esc, FIELDS, fmtClock, fmtDate, fmtDuration, fmtNum,
+  $, actions, bind, choiceSheet, closeAllSheets, closeSheet, commit, confirmSheet, esc, FIELDS, fmtClock, fmtDate, fmtDuration, fmtNum,
   fmtRest, fmtVolume, icon, inputVal, menuSheet, on, openSheet, parseNum, refresh, sheetBar, sheetOpen, toast, toLocalInput,
 } from '../ui.js';
 import { openExercisePicker } from './exercises.js';
@@ -133,6 +133,96 @@ function planLabel(s, type, mark = '') {
   }
 }
 
+// ---------- Stepper (− / + on the current set) ----------
+
+const STEPPABLE = ['weight', 'bodyweight', 'time'];
+
+/** The set the − / + bar is attached to: the one picked by tapping its number, else the first one left to do. */
+function activeSet(w) {
+  if (w.mode) return null;
+  const ok = (i, j) => {
+    const e = w.entries[i];
+    return e && e.sets[j] && !e.sets[j].done && STEPPABLE.includes(typeOf(e)) && !blockCfg(w, e.block);
+  };
+  if (w.focus && ok(w.focus.i, w.focus.j)) return w.focus;
+  for (let i = 0; i < w.entries.length; i++) {
+    for (let j = 0; j < w.entries[i].sets.length; j++) if (ok(i, j)) return { i, j };
+  }
+  return null;
+}
+
+/** Increment for a field: reps 1, seconds 5, load from the exercise (2 kg dumbbells, 2,5 kg otherwise). */
+function stepOf(e, f) {
+  if (f === 'reps') return 1;
+  if (f === 'time') return 5;
+  const ex = exById(e.exerciseId);
+  const own = parseNum(ex?.step);
+  if (own > 0) return own;
+  return /halt[eè]re/i.test(`${ex?.equipment} ${ex?.name}`) ? 2 : 2.5;
+}
+
+/** Value the stepper starts from when the field is still empty: plan, then last session. */
+function stepBase(e, j, f, w) {
+  const s = e.sets[j];
+  if (s[f] != null) return s[f];
+  if (f === 'reps') return parseRange(s.target)?.[0] ?? prevSetFor(e, j, lastEntry(e.exerciseId, w.editingId))?.reps ?? 0;
+  return s.plan?.[f] ?? prevSetFor(e, j, lastEntry(e.exerciseId, w.editingId))?.[f] ?? (f === 'time' ? 30 : 0);
+}
+
+function stepperBar(w, e, i, j) {
+  const [f1, f2] = FIELDS[typeOf(e)];
+  const s = e.sets[j];
+  const unit = { weight: typeOf(e) === 'weight' ? 'kg' : '+kg', reps: 'reps', time: 's' };
+  const group = (f) => {
+    const v = stepBase(e, j, f, w);
+    const st = stepOf(e, f);
+    return `<div class="stp">
+      <button type="button" class="stp-btn" data-action="wo-stp" data-i="${i}" data-j="${j}" data-f="${f}" data-d="-1" aria-label="Moins ${fmtNum(st)}">−</button>
+      <button type="button" class="stp-val ${s[f] == null ? 'unset' : ''}" data-action="wo-stp" data-i="${i}" data-j="${j}" data-f="${f}" data-d="0">
+        <b class="${f === 'weight' ? markOf(s.weight, s.plan?.weight) : ''}">${esc(inputVal(v))}</b><small>${unit[f]}</small></button>
+      <button type="button" class="stp-btn" data-action="wo-stp" data-i="${i}" data-j="${j}" data-f="${f}" data-d="1" aria-label="Plus ${fmtNum(st)}">+</button>
+    </div>`;
+  };
+  const rest = e.sets.filter((x, k) => k !== j && !x.done && !!x.warmup === !!s.warmup && (x.weight ?? x.plan?.weight) !== s.weight);
+  return `<div class="stepper">
+    <div class="stp-row">${group(f1.key)}${group(f2.key)}</div>
+    ${s.weight != null && rest.length ? `<button type="button" class="link stp-all" data-action="wo-stp-all" data-i="${i}" data-j="${j}">${icon('repeat')} ${esc(inputVal(s.weight))} kg ${rest.length > 1 ? `sur les ${rest.length} autres séries` : 'sur l’autre série'} ${s.warmup ? 'de MEC' : 'de travail'}</button>` : ''}
+  </div>`;
+}
+
+on({
+  'wo-stp': (el) => {
+    const w = active();
+    const e = w.entries[+el.dataset.i];
+    const j = +el.dataset.j;
+    const f = el.dataset.f;
+    const d = Number(el.dataset.d);
+    const v = stepBase(e, j, f, w) + d * stepOf(e, f);
+    e.sets[j][f] = Math.max(0, Math.round(v * 100) / 100);
+    w.focus = { i: +el.dataset.i, j };
+    rerender();
+  },
+  'wo-stp-all': (el) => {
+    const e = active().entries[+el.dataset.i];
+    const s = e.sets[+el.dataset.j];
+    e.sets.forEach((x) => { if (x !== s && !x.done && !!x.warmup === !!s.warmup) x.weight = s.weight; });
+    rerender();
+  },
+  // Tap a set number: the − / + bar moves to it; tap again for the set options.
+  'wo-set-tag': (el) => {
+    const w = active();
+    const cur = activeSet(w);
+    const i = +el.dataset.i;
+    const j = +el.dataset.j;
+    if ((cur && cur.i === i && cur.j === j) || w.entries[i].sets[j].done || w.mode) return actions['wo-set-menu'](el);
+    w.focus = { i, j };
+    rerender();
+  },
+});
+
+/** Warm-up (MEC) sets are tagged with a flame instead of a number. */
+export const setTagContent = (s, n) => (s.warmup ? icon('flame') : n);
+
 function entryCard(w, e, i) {
   const ex = exById(e.exerciseId);
   const type = ex?.type || 'weight';
@@ -147,6 +237,7 @@ function entryCard(w, e, i) {
   let loadUp = false;
   let loadDown = false;
   let n = 0;
+  const act = activeSet(w);
   const rows = e.sets.map((s, j) => {
     const p = prevSetFor(e, j, prev);
     const pm = markOf(p?.weight, p?.plan?.weight);
@@ -154,8 +245,9 @@ function entryCard(w, e, i) {
     if (pm === 'down') loadDown = true;
     const plan = s.plan || {};
     const live = markOf(s[f1.key], plan[f1.key]);
-    return `<div class="set-row wo-grid ${s.done ? 'done' : ''} ${s.warmup ? 'warm' : ''}">
-      <button type="button" class="set-tag" data-action="wo-set-menu" data-i="${i}" data-j="${j}">${s.warmup ? 'É' : ++n}</button>
+    const isAct = act && act.i === i && act.j === j;
+    return `<div class="set-row wo-grid ${s.done ? 'done' : ''} ${s.warmup ? 'warm' : ''} ${isAct ? 'act' : ''}">
+      <button type="button" class="set-tag" data-action="wo-set-tag" data-i="${i}" data-j="${j}" aria-label="${s.warmup ? 'Série de montée en charge' : `Série ${n + 1}`}">${setTagContent(s, s.warmup ? n : ++n)}</button>
       <button type="button" class="plan-cell" data-action="wo-plan" data-i="${i}" data-j="${j}" aria-label="Modifier le prévu">
         <span class="plan-main">${planLabel(s, type, pm)}</span>
         <span class="plan-prev">${p ? `préc. ${esc(formatSet(p, type))}` : 'préc. –'}</span>
@@ -165,7 +257,7 @@ function entryCard(w, e, i) {
       <input class="num" inputmode="${f2.mode}" data-bind="wo-set" data-i="${i}" data-j="${j}" data-field="${f2.key}"
         value="${esc(inputVal(s[f2.key]))}" placeholder="${esc(inputVal(f2.key === 'reps' ? (s.target ?? p?.reps) : (plan[f2.key] ?? p?.[f2.key])))}">
       <button type="button" class="check-btn ${s.done ? 'on' : ''}" data-action="wo-check" data-i="${i}" data-j="${j}" aria-label="Valider la série">${icon('check')}</button>
-    </div>`;
+    </div>${isAct ? stepperBar(w, e, i, j) : ''}`;
   }).join('');
   const notes = [ex?.notes, e.note, loadHint(e.exerciseId)].filter(Boolean).join(' · ');
   const work = e.sets.filter((s) => !s.warmup).length;
@@ -426,6 +518,7 @@ on({
     if (err) return toast(err);
     // Item 2 of the feedback: warm-ups start the rest timer too, with a duration that depends on the exercise.
     if (!w.mode && typeOf(e) !== 'cardio') startRest(restSeconds(restCategory(e.exerciseId, s)));
+    w.focus = null;
     rerender();
   },
   'wo-add-set': (el) => {

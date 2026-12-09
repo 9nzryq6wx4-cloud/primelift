@@ -5,7 +5,7 @@ import {
 import { formatSet, lastEntry } from '../stats.js';
 import { guessRest, REST_CATS, restSeconds } from '../training.js';
 import {
-  $, actions, bind, closeSheet, confirmSheet, esc, EX_TYPES, fmtRest, icon, MUSCLES, norm, on, openSheet, refresh, segmented,
+  $, actions, bind, closeSheet, confirmSheet, esc, EX_TYPES, fmtRest, icon, inputVal, MUSCLES, norm, on, openSheet, parseNum, refresh, segmented,
   sheetBar, toast,
 } from '../ui.js';
 
@@ -64,7 +64,7 @@ bind({
     $('#lib-list').innerHTML = libraryList();
   },
   'ex-draft': (el) => {
-    draft[el.dataset.field] = el.value;
+    draft[el.dataset.field] = el.dataset.field === 'step' ? parseNum(el.value) : el.value;
   },
 });
 
@@ -166,6 +166,8 @@ function editorView() {
       <option value="" ${!draft.rest ? 'selected' : ''}>Automatique (${esc(REST_CATS[autoRest()].label.toLowerCase())} · ${fmtRest(restSeconds(autoRest()))})</option>
       ${Object.entries(REST_CATS).map(([k, c]) => `<option value="${k}" ${draft.rest === k ? 'selected' : ''}>${esc(c.label)} · ${fmtRest(restSeconds(k))}</option>`).join('')}
     </select></label>
+    ${draft.type === 'weight' || draft.type === 'bodyweight' ? `<label class="field"><span>Pas des boutons − / + (kg)</span>
+      <input inputmode="decimal" data-bind="ex-draft" data-field="step" value="${esc(inputVal(draft.step))}" placeholder="${/halt[eè]re/i.test(`${draft.equipment} ${draft.name}`) ? '2' : '2,5'} (auto)"></label>` : ''}
     <label class="field"><span>Réglages / consignes</span>
       <textarea rows="3" data-bind="ex-draft" data-field="notes" placeholder="Banc P30, ceinture, TEP 18 kg ×2…">${esc(draft.notes)}</textarea></label>
   </div>
