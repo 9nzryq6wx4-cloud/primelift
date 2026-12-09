@@ -3,8 +3,9 @@ import {
   data, deleteExercise, exById, exerciseUsage, mergeExercise, saveExercise,
 } from '../store.js';
 import { formatSet, lastEntry } from '../stats.js';
+import { guessRest, REST_CATS, restSeconds } from '../training.js';
 import {
-  $, actions, bind, closeSheet, confirmSheet, esc, EX_TYPES, icon, MUSCLES, norm, on, openSheet, refresh, segmented,
+  $, actions, bind, closeSheet, confirmSheet, esc, EX_TYPES, fmtRest, icon, MUSCLES, norm, on, openSheet, refresh, segmented,
   sheetBar, toast,
 } from '../ui.js';
 
@@ -138,6 +139,9 @@ export function openExerciseEditor(ex = null, cb = null, preset = {}) {
   openSheet(editorView, { full: true });
 }
 
+/** Rest category the app would pick for this exercise without a manual choice (loaded sets). */
+const autoRest = () => guessRest(draft.id, draft.type, { weight: 1 });
+
 function editorView() {
   const isNew = !draft.id || !exById(draft.id);
   const usage = isNew ? null : exerciseUsage(draft.id);
@@ -157,6 +161,10 @@ function editorView() {
     </div>
     <label class="field"><span>Type de suivi</span><select data-bind="ex-draft" data-field="type">
       ${Object.entries(EX_TYPES).map(([k, l]) => `<option value="${k}" ${k === draft.type ? 'selected' : ''}>${esc(l)}</option>`).join('')}
+    </select></label>
+    <label class="field"><span>Repos après une série</span><select data-bind="ex-draft" data-field="rest">
+      <option value="" ${!draft.rest ? 'selected' : ''}>Automatique (${esc(REST_CATS[autoRest()].label.toLowerCase())} · ${fmtRest(restSeconds(autoRest()))})</option>
+      ${Object.entries(REST_CATS).map(([k, c]) => `<option value="${k}" ${draft.rest === k ? 'selected' : ''}>${esc(c.label)} · ${fmtRest(restSeconds(k))}</option>`).join('')}
     </select></label>
     <label class="field"><span>Réglages / consignes</span>
       <textarea rows="3" data-bind="ex-draft" data-field="notes" placeholder="Banc P30, ceinture, TEP 18 kg ×2…">${esc(draft.notes)}</textarea></label>

@@ -241,6 +241,8 @@ export function weeklySetsByMuscle() {
  * opts: { type, duration, goal, equipment: string[], avoid: string[], rampUp: bool, core: bool, seed }
  * Returns a draft: { name, kind, notes, minutes, items: [{ exerciseId, name, catalog, block, sets, note, alts, role }] }
  */
+const CORE_BLOCK = 'Bloc B · Circuit core';
+
 export function generateWorkout(opts) {
   const rand = rng(opts.seed || 1);
   const scheme = SCHEME[opts.goal] || SCHEME.hypertrophy;
@@ -278,7 +280,7 @@ export function generateWorkout(opts) {
     const cores = pool.filter((c) => c.pattern === 'core').map((c) => ({ c, s: rand() + (history.has(c.id) ? 0.3 : 0) }))
       .sort((a, b) => b.s - a.s).map((x) => x.c);
     const n = opts.duration >= 60 ? 4 : 3;
-    const block = `Bloc B · Circuit core (${scheme.rounds} tours, 30 s récup)`;
+    const block = CORE_BLOCK;
     core = cores.slice(0, n).map((c) => ({
       exerciseId: c.id, name: c.name, catalog: c.catalog || null, block, role: 'core', alts: cores.map((x) => x.id), note: '',
       sets: Array.from({ length: scheme.rounds }, () => (c.type === 'time' ? { time: 30, weight: null, warmup: false }
@@ -306,7 +308,6 @@ export function generateWorkout(opts) {
     () => { if (items.length > 2) { items.splice(items.findLastIndex((i) => i.role !== 'main'), 1); return true; } return false; },
   ];
   while (minutes() > budget + 2 && reducers.some((r) => r()));
-  core.forEach((c) => { c.block = `Bloc B · Circuit core (${c.sets.length} tours, 30 s récup)`; });
 
   const typeLabel = SESSION_TYPES.find((t) => t.v === opts.type)?.label || 'Séance';
   const goalLabel = GOALS.find((g) => g.v === opts.goal)?.label || '';
@@ -314,9 +315,10 @@ export function generateWorkout(opts) {
   return {
     name: `${typeLabel} généré`,
     kind: 'strength',
-    notes: `Généré · ${goalLabel} · ~${minutes()} min. ${budget <= 30
-      ? 'Échauffement : mobilité 4 min. Étirements 2 min en fin de séance.'
-      : 'Échauffement : cardio léger 3 min + mobilité 5 min. Étirements 5 min en fin de séance.'}`,
+    notes: `Généré · ${goalLabel} · ~${minutes()} min.`,
+    prep: budget <= 30 ? { text: 'Mobilité', min: 4 } : { text: 'Cardio léger 3 min + mobilité 5 min', min: 8 },
+    stretch: { text: 'Étirements', min: budget <= 30 ? 2 : 5 },
+    blocks: core.length ? { [CORE_BLOCK]: { format: 'rounds', rounds: core[0].sets.length, restSec: 30, intervalSec: 60, capMin: 12 } } : {},
     minutes: minutes(),
     items: all,
     workSets: all.reduce((a, i) => a + i.sets.filter((s) => !s.warmup).length, 0),

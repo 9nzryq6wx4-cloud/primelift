@@ -1,6 +1,6 @@
 // Local persistence (localStorage). Several profiles can live on one device,
 // each with its own exercises, program, sessions and body metrics.
-import { buildExerciseLibrary, buildPrimePhysique } from './seed.js';
+import { buildExerciseLibrary, buildPrimePhysique, PROGRAM_REV, upgradeSeedProgram } from './seed.js';
 import { norm } from './ui.js';
 
 const KEY = 'primelift.v1';
@@ -28,6 +28,13 @@ function migrate(d) {
   for (const pd of Object.values(d.data || {})) {
     pd.kinds ??= clone(DEFAULT_KINDS);
     if (!pd.kinds.some((k) => k.id === 'other')) pd.kinds.push(clone(DEFAULT_KINDS.at(-1)));
+    upgradeSeedProgram(pd);
+  }
+  for (const p of d.profiles || []) {
+    p.settings ??= {};
+    p.settings.restHeavy ??= 180;
+    p.settings.restIso ??= 90;
+    p.settings.restLight ??= 30;
   }
   return d;
 }
@@ -75,11 +82,14 @@ export function createProfile(name, { program = true } = {}) {
     id: uid(),
     name: name.trim() || 'Moi',
     createdAt: new Date().toISOString(),
-    settings: { restSec: 90, sex: '', heightCm: null, neckCm: null, hipCm: null },
+    settings: { restHeavy: 180, restIso: 90, restLight: 30, sex: '', heightCm: null, neckCm: null, hipCm: null },
   };
   const d = emptyData();
   if (program) Object.assign(d, buildPrimePhysique());
-  else d.exercises = buildExerciseLibrary();
+  else {
+    d.exercises = buildExerciseLibrary();
+    d.programRev = PROGRAM_REV;
+  }
   db.profiles.push(p);
   db.data[p.id] = d;
   db.activeProfileId = p.id;

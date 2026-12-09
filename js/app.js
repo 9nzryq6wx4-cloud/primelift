@@ -1,7 +1,7 @@
 // PrimeLift entry point: routing between tabs, global event delegation, boot.
 import { initCharts } from './charts.js';
 import { data, profile } from './store.js';
-import { $, actions, binds, closeAllSheets, on, renderSheets, setRefresher } from './ui.js';
+import { $, actions, binds, closeAllSheets, commits, on, renderSheets, setRefresher } from './ui.js';
 import { renderExercisesTab } from './views/exercises.js';
 import './views/generate.js';
 import { renderHistory } from './views/history.js';
@@ -73,6 +73,11 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target.closest?.('[data-bind]');
   if (el) binds[el.dataset.bind]?.(el, e);
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target.closest?.('[data-commit]');
+  if (el) commits[el.dataset.commit]?.(el, e);
 });
 
 // Select the whole value when focusing a number field: faster to overwrite at the gym.

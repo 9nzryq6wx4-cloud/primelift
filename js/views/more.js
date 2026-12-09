@@ -4,9 +4,10 @@ import {
   packCode, profile, profiles, save, switchProfile,
 } from '../store.js';
 import {
-  $, actions, bind, closeAllSheets, closeSheet, confirmSheet, esc, icon, inputVal, kindStyle, localDateISO, on,
+  $, actions, bind, closeAllSheets, closeSheet, confirmSheet, esc, fmtRest, icon, inputVal, kindStyle, localDateISO, on,
   openSheet, parseNum, pickJSONFile, promptSheet, refresh, sheetBar, shareJSON, shareText, toast,
 } from '../ui.js';
+import { REST_CATS } from '../training.js';
 import { openSports } from './admin.js';
 
 // ---------- Install hint (iPhone Safari, app not yet on the home screen) ----------
@@ -96,9 +97,11 @@ export function renderMore() {
 
   <h4 class="group-title">Réglages</h4>
   <div class="card form">
-    <label class="field"><span>Temps de repos par défaut</span><select data-bind="setting" data-field="restSec">
-      ${[45, 60, 90, 120, 150, 180, 240].map((v) => `<option value="${v}" ${Number(s.restSec) === v ? 'selected' : ''}>${v < 60 ? `${v} s` : `${Math.floor(v / 60)} min${v % 60 ? ` ${v % 60}` : ''}`}</option>`).join('')}
-    </select></label>
+    <p class="field-title">Repos lancé après chaque série validée</p>
+    ${Object.values(REST_CATS).map((c) => `<label class="field inline"><span>${esc(c.label)}</span><select data-bind="setting" data-field="${c.key}">
+      ${[15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300].map((v) => `<option value="${v}" ${Number(s[c.key] ?? c.def) === v ? 'selected' : ''}>${fmtRest(v)}</option>`).join('')}
+    </select></label>`).join('')}
+    <p class="muted small">Chaque exercice peut changer de catégorie (onglet Exercices). Dans un circuit, c’est la récup du circuit qui compte.</p>
     <div class="row2">
       <label class="field"><span>Sexe (pour l’estimation de masse grasse)</span><select data-bind="setting" data-field="sex">
         <option value="" ${!s.sex ? 'selected' : ''}>—</option><option value="m" ${s.sex === 'm' ? 'selected' : ''}>Homme</option><option value="f" ${s.sex === 'f' ? 'selected' : ''}>Femme</option></select></label>
@@ -122,7 +125,7 @@ export function renderMore() {
     <button type="button" class="list-row danger" data-action="profile-delete">${icon('trash')}<span class="grow">Supprimer le profil « ${esc(p.name)} »</span></button>
   </div>
 
-  <footer class="about"><img src="icons/logo.svg" alt="" width="40" height="40"><span><strong>PrimeLift</strong> · v1.1</span></footer>`;
+  <footer class="about"><img src="icons/logo.svg" alt="" width="40" height="40"><span><strong>PrimeLift</strong> · v1.2</span></footer>`;
 }
 
 bind({

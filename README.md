@@ -8,7 +8,11 @@ Programme de départ repris du PDF « Prime Physique » (Push / Pull / Legs / Up
 ## Fonctionnalités
 
 - **Programme hebdomadaire** : séances par jour et par heure, avec un code couleur par type (muscu, course, natation, cours co…). Exercices, séries, reps cibles (`6-8`), charges et séries d’échauffement (« MEC ») sont modifiables.
-- **Séance en direct** : charge et reps de la séance précédente affichées en regard de chaque série, validation ✓, minuteur de repos avec signal sonore, chrono de séance. La séance en cours survit à la fermeture de l’app.
+- **Séance en direct** : échauffement et étirements à cocher (avec minuteur), colonne **Prévu** (charge et reps cibles du programme, touchable pour la modifier) à côté des cases **réalisé**, séance précédente en petit. Pour une cible « 6-8 », ✓ demande combien de reps ont été faites. Le repos se lance à chaque série validée, échauffements compris : 3 min pour les gros exercices, 1 min 30 pour l’isolation, 30 s pour le poids du corps et le gainage (réglable dans Profil et par exercice), avec raccourcis 0:30 / 1:30 / 3:00 et ±30 s. Changer une charge propose de l’appliquer aux séries restantes. La séance en cours survit à la fermeture de l’app.
+- **Vert / rouge** : si la dernière fois la charge ou le nombre de séries a été augmenté (vert) ou réduit (rouge) par rapport au prévu, la séance suivante l’affiche sur l’exercice.
+- **Récap par bloc** comme dans le tableau d’origine : total des séries et total hors séries de montée en charge (MEC).
+- **Circuits** : un bloc peut passer en format **Tours**, **EMOM**, **AMRAP** ou **Chrono** (bouton « Format » dans l’éditeur). La séance les présente par tour ; l’EMOM a un chrono qui passe d’exercice en exercice et valide chaque station, l’AMRAP un compte à rebours, le Chrono enregistre le temps dans les notes.
+- **Conventions** : « P… » = réglage du banc (inclinaison), du siège ou hauteur de barre. Charges aux haltères = par haltère ; à la barre = disques seuls, hors poids de la barre (rappelé sous l’exercice).
 - **PROG OK automatique** : si toutes les séries de travail ont atteint le haut de la fourchette de reps, l’exercice est signalé « à augmenter ».
 - **En fin de séance** : récapitulatif, records battus, et proposition de reporter les charges utilisées dans le programme (la colonne CHG du PDF).
 - **Générateur de séance** (Accueil ou Programme → Générer) : choisis le type (Push, Pull, Legs, Upper, Full body), la durée (30 à 75 min), l’objectif (force, muscle, sèche), le matériel disponible et les muscles à ménager. La séance suit la méthode du programme Prime Physique : séries de montée en charge (≈ 62 / 83 / 92 %), polyarticulaires puis isolation, circuit core, et respect du temps choisi. Les charges viennent de ton historique (+ une marche si PROG OK, sinon calcul sur le 1RM estimé) ou du programme, avec l’explication affichée. Chaque exercice peut être remplacé ou retiré, puis la séance est démarrée tout de suite ou ajoutée au programme. Les exercices supprimés de la bibliothèque ne sont jamais reproposés.
@@ -73,6 +77,7 @@ js/
   seed.js               Bibliothèque d’exercices + programme Prime Physique
   stats.js              1RM (Epley), volumes, historique, records, PROG OK, masse grasse
   charts.js             Graphique SVG ligne avec info-bulle tactile
+  training.js           Blocs et circuits (formats), temps de repos par catégorie, unités de charge
   generator.js          Générateur par règles : catalogue d’exercices, plans de séance, charges, budget temps
   views/
     home.js             Accueil : semaine, séances du jour, stats
@@ -89,6 +94,10 @@ js/
 Le code est en anglais ; les textes de l’interface sont en français.
 Les vues renvoient du HTML sous forme de chaînes. Les clics passent par `data-action` et les saisies par `data-bind`, tous deux résolus par un registre central (`ui.js`).
 
+## Mettre à jour le programme par défaut
+
+`seed.js` contient le programme Prime Physique. Après l’avoir modifié, incrémenter `PROGRAM_REV` : au prochain lancement, les séances issues du programme par défaut (ids `tpl-…`) sont remplacées chez chaque profil. Les séances créées ou générées par l’utilisateur et tout l’historique sont conservés.
+
 ## Publier une nouvelle version
 
 Incrémenter `CACHE` dans `sw.js` (`primelift-v2`, …) à chaque mise en ligne, pour que les téléphones récupèrent les nouveaux fichiers.
@@ -96,5 +105,5 @@ Incrémenter `CACHE` dans `sw.js` (`primelift-v2`, …) à chaque mise en ligne,
 ## Pistes pour la suite
 
 - Synchronisation optionnelle entre appareils et partage de séances entre amis (Supabase, PocketBase ou Firebase).
-- Calculateur de disques pour la barre, supersets et circuits chronométrés (EMOM).
+- Calculateur de disques pour la barre, supersets.
 - Import des séances de course depuis Apple Santé (pas accessible à une web app ; il faudrait passer par un export).

@@ -5,6 +5,7 @@ import { formatSet } from '../stats.js';
 import {
   bind, closeSheet, DAYS, esc, fmtNum, icon, isoDay, MUSCLES, on, openSheet, refresh, segmented, sheetBar, toast,
 } from '../ui.js';
+import { circuitLabel } from '../training.js';
 import { openTemplateEditor } from './program.js';
 import { startCustom } from './workout.js';
 
@@ -66,7 +67,8 @@ function preview() {
     return `${esc(m)} ${n} série${n > 1 ? 's' : ''}${n >= 20 ? ' (déjà beaucoup)' : ''}`;
   }).join(' · ')}</p>` : ''}
   ${draft.items.map((it, i) => {
-    const head = it.block !== prevBlock ? `<h3 class="block-title">${esc(it.block)}</h3>` : '';
+    const cfg = draft.blocks?.[it.block];
+    const head = it.block !== prevBlock ? `<h3 class="block-title">${esc(it.block)}</h3>${cfg ? `<p class="circuit-sub">${esc(circuitLabel(cfg))}</p>` : ''}` : '';
     prevBlock = it.block;
     return `${head}<div class="card gen-item">
       <div class="item-head">
@@ -178,11 +180,14 @@ on({
   },
   'gen-start': () => {
     if (!draft?.items.length) return;
-    startCustom({ name: draft.name, kind: draft.kind, items: materialize(true) });
+    startCustom({ name: draft.name, kind: draft.kind, items: materialize(true), blocks: draft.blocks, prep: draft.prep, stretch: draft.stretch });
   },
   'gen-save': () => {
     if (!draft?.items.length) return;
-    const t = { id: uid(), name: draft.name, day: saveDay, time: '', kind: draft.kind, notes: draft.notes, items: materialize(false) };
+    const t = {
+      id: uid(), name: draft.name, day: saveDay, time: '', kind: draft.kind, notes: draft.notes, items: materialize(false),
+      blocks: JSON.parse(JSON.stringify(draft.blocks || {})), prep: draft.prep || null, stretch: draft.stretch || null,
+    };
     data().templates.push(t);
     save();
     closeSheet();

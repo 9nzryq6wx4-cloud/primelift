@@ -4,8 +4,11 @@
 export const actions = {};
 /** Input handlers keyed by `data-bind`. */
 export const binds = {};
+/** Handlers keyed by `data-commit`, run on `change` (field left / value confirmed). */
+export const commits = {};
 export const on = (map) => Object.assign(actions, map);
 export const bind = (map) => Object.assign(binds, map);
+export const commit = (map) => Object.assign(commits, map);
 
 let refresher = () => {};
 export const setRefresher = (fn) => { refresher = fn; };
@@ -74,6 +77,14 @@ export const fmtClock = (sec) => {
   const m = Math.floor((sec % 3600) / 60);
   const s = String(sec % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+/** "90" → "1 min 30", "30" → "30 s", "180" → "3 min". */
+export const fmtRest = (sec) => {
+  sec = Math.round(sec || 0);
+  if (sec < 60) return `${sec} s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s ? `${m} min ${String(s).padStart(2, '0')}` : `${m} min`;
 };
 export const fmtPace = (minPerKm) => {
   if (!minPerKm) return '–';
@@ -162,6 +173,8 @@ export function openSheet(render, { full = false, onClose = null } = {}) {
   return sheet;
 }
 
+export const sheetOpen = () => sheets.length > 0;
+
 export function closeSheet() {
   const s = sheets.pop();
   if (!s) return;
@@ -185,35 +198,54 @@ export function renderSheets() {
 
 // ---------- Dialogs (built on sheets, look native in standalone mode) ----------
 
-let dialogResolve = null;
-
-export function confirmSheet(title, message = '', okLabel = 'Supprimer', danger = true) {
+/** Opens a dialog sheet whose buttons resolve the returned promise (`dismissed` when closed otherwise). */
+function dialog(render, dismissed) {
   return new Promise((resolve) => {
     let answered = false;
-    dialogResolve = (v) => { answered = true; resolve(v); };
-    openSheet(() => `
+    const sheet = openSheet(render, { onClose: () => { if (!answered) resolve(dismissed); } });
+    sheet.answer = (v) => { answered = true; resolve(v); };
+  });
+}
+
+/** Answers the dialog on top of the stack, then closes it. */
+function answerTop(v) {
+  sheets.at(-1)?.answer?.(v);
+  closeSheet();
+}
+
+export function confirmSheet(title, message = '', okLabel = 'Supprimer', danger = true) {
+  return dialog(() => `
       <div class="sheet-handle"></div>
       <h3 class="dialog-title">${esc(title)}</h3>
       ${message ? `<p class="dialog-text">${esc(message)}</p>` : ''}
       <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'} btn-block" data-action="dialog-answer" data-v="1">${esc(okLabel)}</button>
-      <button type="button" class="btn btn-ghost btn-block" data-action="dialog-answer" data-v="0">Annuler</button>`,
-    { onClose: () => { if (!answered) resolve(false); } });
-  });
+      <button type="button" class="btn btn-ghost btn-block" data-action="dialog-answer" data-v="0">Annuler</button>`, false);
 }
 
 export function promptSheet(title, value = '', placeholder = '') {
-  return new Promise((resolve) => {
-    let answered = false;
-    dialogResolve = (v) => { answered = true; resolve(v); };
-    openSheet(() => `
+  const p = dialog(() => `
       <div class="sheet-handle"></div>
       <h3 class="dialog-title">${esc(title)}</h3>
       <input class="input" id="prompt-input" value="${esc(value)}" placeholder="${esc(placeholder)}">
       <button type="button" class="btn btn-primary btn-block" data-action="dialog-answer" data-v="prompt">Valider</button>
-      <button type="button" class="btn btn-ghost btn-block" data-action="dialog-answer" data-v="0">Annuler</button>`,
-    { onClose: () => { if (!answered) resolve(null); } });
-    setTimeout(() => $('#prompt-input')?.focus(), 320);
-  });
+      <button type="button" class="btn btn-ghost btn-block" data-action="dialog-answer" data-v="0">Annuler</button>`, null);
+  setTimeout(() => $('#prompt-input')?.focus(), 320);
+  return p;
+}
+
+/**
+ * Several choices: options = [{ v, label, style: 'primary' | 'secondary' | 'ghost' }].
+ * Resolves with the chosen `v`, or null when dismissed.
+ */
+export function choiceSheet(title, message, options, { grid = false } = {}) {
+  return dialog(() => `
+      <div class="sheet-handle"></div>
+      <h3 class="dialog-title">${esc(title)}</h3>
+      ${message ? `<p class="dialog-text">${esc(message)}</p>` : ''}
+      <div class="${grid ? 'choice-grid' : 'choice-list'}">${options.map((o) => `
+        <button type="button" class="btn btn-${o.style || 'secondary'} ${grid ? '' : 'btn-block'}" data-action="choice-answer" data-v="${esc(o.v)}">${esc(o.label)}</button>`).join('')}
+      </div>
+      <button type="button" class="btn btn-ghost btn-block" data-action="choice-answer" data-v="">Annuler</button>`, null);
 }
 
 /** Small action menu: [{label, action, data:{}, danger}] */
@@ -231,12 +263,10 @@ export function menuSheet(title, items) {
 
 on({
   'close-sheet': () => closeSheet(),
+  'choice-answer': (el) => answerTop(el.dataset.v || null),
   'dialog-answer': (el) => {
-    const v = el.dataset.v === 'prompt' ? ($('#prompt-input')?.value ?? '') : el.dataset.v === '1';
-    const resolve = dialogResolve;
-    dialogResolve = null;
-    resolve?.(v);
-    closeSheet();
+    const v = el.dataset.v === 'prompt' ? (el.closest('.sheet')?.querySelector('#prompt-input')?.value ?? '') : el.dataset.v === '1';
+    answerTop(v);
   },
 });
 

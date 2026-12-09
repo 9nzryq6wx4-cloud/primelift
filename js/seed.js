@@ -1,6 +1,8 @@
 // Default exercise library + "Prime Physique" weekly program, transcribed from the PDF.
 // Set fields: reps (target, may be a range "6-8"), weight (kg), warmup (= "MEC", mise en charge),
 // time (seconds), distance (km), duration (minutes).
+// Weights: dumbbells = per dumbbell; barbells = total plates, bar excluded.
+// "P…" = setting of the bench (incline), seat or bar height.
 
 const EXERCISES = [
   // id, name, muscle, type, equipment, notes
@@ -8,9 +10,9 @@ const EXERCISES = [
   ['db-bench', 'Développé couché haltères', 'Pectoraux', 'weight', 'Haltères', ''],
   ['cable-fly-high', 'Écartés à la poulie haute', 'Pectoraux', 'weight', 'Poulie', ''],
   ['db-incline-press', 'Développé incliné haltères', 'Pectoraux', 'weight', 'Haltères', 'Banc P30'],
-  ['db-shoulder-press', 'Développé militaire debout haltères', 'Épaules', 'weight', 'Haltères', 'TEP 18 kg ×2 · 8 reps'],
+  ['db-shoulder-press', 'Développé militaire debout haltères', 'Épaules', 'weight', 'Haltères', 'Debout · TEP 18 kg ×2 · 8 reps'],
   ['db-lateral-raise', 'Élévations latérales haltères', 'Épaules', 'weight', 'Haltères', ''],
-  ['db-overhead-triceps', 'Extension triceps haltère au-dessus de la tête (assis)', 'Triceps', 'weight', 'Haltère', 'Banc P60'],
+  ['db-overhead-triceps', 'Extension triceps haltère au-dessus de la tête (assis)', 'Triceps', 'weight', 'Haltère', 'Assis · banc P60'],
   ['lying-leg-raise', 'Relevés de jambes allongés', 'Abdos', 'bodyweight', 'Tapis', ''],
   ['flutter-kicks', 'Ciseaux de jambes', 'Abdos', 'bodyweight', 'Tapis', ''],
   ['oblique-crunch-l', 'Crunch oblique jambes en L', 'Abdos', 'bodyweight', 'Tapis', ''],
@@ -18,23 +20,24 @@ const EXERCISES = [
   ['incline-db-row', 'Rowing banc incliné haltères', 'Dos', 'weight', 'Haltères', 'Banc P30'],
   ['one-arm-db-row', 'Rowing unilatéral haltère', 'Dos', 'weight', 'Haltère', ''],
   ['db-pullover', 'Pull-over haltère', 'Dos', 'weight', 'Haltère', ''],
-  ['incline-reverse-fly', 'Reverse fly incliné haltères', 'Épaules', 'weight', 'Haltères', 'Banc P30'],
+  ['incline-reverse-fly', 'Reverse fly incliné haltères', 'Épaules', 'weight', 'Haltères', 'Banc P15'],
   ['incline-db-curl', 'Curl incliné haltères', 'Biceps', 'weight', 'Haltères', 'Banc P30'],
   ['hammer-curl', 'Curl marteau', 'Biceps', 'weight', 'Haltères', 'Reps par bras'],
   ['hanging-leg-raise', 'Relevés de jambes suspendus', 'Abdos', 'bodyweight', 'Barre fixe', ''],
   ['russian-twist', 'Russian twist avec poids', 'Abdos', 'weight', 'Disque / haltère', ''],
   ['side-plank', 'Gainage latéral lesté G/D', 'Abdos', 'time', 'Disque', ''],
+  ['dead-bug', 'Dead bug', 'Abdos', 'bodyweight', 'Tapis', ''],
   ['plank', 'Gainage planche sur les coudes', 'Abdos', 'time', 'Tapis', ''],
-  ['back-squat', 'Squat à la barre', 'Quadriceps', 'weight', 'Barre', 'Rack P17 · Ceinture · TEP 75 kg hors barre · 8 reps'],
+  ['back-squat', 'Squat à la barre', 'Quadriceps', 'weight', 'Barre', 'Rack P17 (hauteur barre) · Ceinture · TEP 75 kg hors barre · 8 reps'],
   ['barbell-deadlift', 'Soulevé de terre (SDT) à la barre', 'Ischios', 'weight', 'Barre', 'Ceinture · TEP 55 kg hors barre · 8 reps'],
   ['leg-extension', 'Leg extension', 'Quadriceps', 'weight', 'Machine', 'Réglages P5S · P4B'],
   ['lying-leg-curl', 'Leg curl allongé', 'Ischios', 'weight', 'Machine', 'Réglages P1 · P4'],
   ['db-split-squat', 'Split squat haltères', 'Quadriceps', 'weight', 'Haltères', 'TEP 15 kg ×2 · 8 reps · reps par jambe'],
   ['seated-calf-raise', 'Extension mollets assis', 'Mollets', 'weight', 'Machine', ''],
   ['clean-and-press', 'Clean and press', 'Full body', 'weight', 'Barre', 'Ceinture'],
-  ['dips', 'Dips', 'Triceps', 'bodyweight', 'Barres parallèles', 'Lestés · P13'],
+  ['dips', 'Dips', 'Triceps', 'bodyweight', 'Barres parallèles', 'Lestés · hauteur P13'],
   ['upright-row', 'Rowing debout à la barre', 'Épaules', 'weight', 'Barre', 'Ceinture'],
-  ['barbell-bench', 'Développé couché barre', 'Pectoraux', 'weight', 'Barre', 'Banc P8 · TEP 55 kg hors barre · 8 reps'],
+  ['barbell-bench', 'Développé couché barre', 'Pectoraux', 'weight', 'Barre', 'Banc P8 (hauteur barre) · TEP 55 kg hors barre · 8 reps'],
   ['barbell-curl', 'Curl à la barre', 'Biceps', 'weight', 'Barre', 'Ceinture'],
   ['push-up', 'Pompes', 'Pectoraux', 'bodyweight', 'Poids du corps', ''],
   ['mountain-climber', 'Mountain climber', 'Cardio', 'time', 'Poids du corps', ''],
@@ -56,21 +59,36 @@ const C = (distance, duration) => ({ distance, duration, warmup: false });
 let itemSeq = 0;
 const item = (exerciseId, block, sets, note = '') => ({ id: `it-${++itemSeq}`, exerciseId, block, sets, note });
 
-const WARMUP_NOTE = 'Échauffement : cardio léger 3 min + mobilité 5 min. Étirements 5 min en fin de séance.';
-const CORE_A = 'Bloc B · Circuit core (4 tours, 30 s récup)';
+/** Steps shown in the live workout before / after the exercises. */
+const PREP = { text: 'Cardio léger 3 min + mobilité 5 min', min: 8 };
+const STRETCH = { text: 'Étirements', min: 5 };
+
+const A = 'Bloc A · Musculation';
+const CORE = 'Bloc B · Circuit core';
+const coreCfg = { format: 'rounds', rounds: 4, restSec: 30, intervalSec: 60, capMin: 12 };
 
 const coreFloor = () => [
-  item('lying-leg-raise', CORE_A, n(4, S(15))),
-  item('flutter-kicks', CORE_A, n(4, S(15))),
-  item('oblique-crunch-l', CORE_A, n(4, S(15))),
-  item('tuck-v-crunch', CORE_A, n(4, S(15))),
+  item('lying-leg-raise', CORE, n(4, S(15))),
+  item('flutter-kicks', CORE, n(4, S(15))),
+  item('oblique-crunch-l', CORE, n(4, S(15))),
+  item('tuck-v-crunch', CORE, n(4, S(15))),
 ];
 
+/** Program revision: bump it to replace the seeded templates of existing profiles (see store.migrate). */
+export const PROGRAM_REV = 2;
+/** Ids of every template ever seeded, so old ones can be swapped for the new program. */
+export const SEED_TEMPLATE_IDS = ['tpl-push', 'tpl-class-mon', 'tpl-swim', 'tpl-pull', 'tpl-coaching', 'tpl-intervals',
+  'tpl-legs', 'tpl-run-fri', 'tpl-run-thu', 'tpl-upper', 'tpl-run-sun'];
+
 function templates() {
-  const A = 'Bloc A · Musculation';
+  const UP = 'Bloc A · Circuit upper power';
+  const FORCE = 'Bloc force · DC barre';
+  const HYP = 'Bloc B · Circuit upper hypertrophy';
+  const COND = 'Bloc C · Circuit conditioning';
   return [
     {
-      id: 'tpl-push', name: 'Push', day: 1, time: '06:00', kind: 'strength', notes: WARMUP_NOTE,
+      id: 'tpl-push', name: 'Push', day: 1, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      blocks: { [CORE]: { ...coreCfg } },
       items: [
         item('pullup', A, n(2, W('6-8'))),
         item('db-bench', A, [W(10, 30), W(5, 40), W(2, 44), S('6-8', 48), S('6-8', 46)]),
@@ -87,66 +105,68 @@ function templates() {
       items: [item('group-class', '', [C(null, 45)])],
     },
     {
-      id: 'tpl-swim', name: 'Natation (Jean Zay)', day: 2, time: '18:00', kind: 'swim', notes: '',
-      items: [item('swim', '', [C(null, 60)])],
-    },
-    {
-      id: 'tpl-pull', name: 'Pull', day: 3, time: '06:00', kind: 'strength', notes: WARMUP_NOTE,
+      id: 'tpl-pull', name: 'Pull', day: 3, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      blocks: { [CORE]: { ...coreCfg } },
       items: [
-        item('pullup', A, [W(4), W(4), S('4-6', 10), S('4-6', 10)]),
-        item('incline-db-row', A, n(3, S('6-8', 20))),
-        item('one-arm-db-row', A, n(2, S('6-8', 24))),
-        item('db-pullover', A, n(2, S('6-8', 24))),
-        item('incline-reverse-fly', A, n(3, S('12-15', 6))),
-        item('incline-db-curl', A, n(2, S('10-12', 14))),
-        item('hammer-curl', A, n(2, S('8-10', 22))),
-        item('hanging-leg-raise', CORE_A, n(4, S(10))),
-        item('russian-twist', CORE_A, n(4, S(10, 8))),
-        item('side-plank', CORE_A, n(4, T(30, 6))),
-        item('plank', CORE_A, n(4, T(30))),
+        item('pullup', A, [W(4), W(4), S('4-6', 10), S('4-6', 10)], 'Lestées'),
+        item('incline-db-row', A, n(3, S('6-8', 22))),
+        item('one-arm-db-row', A, n(2, S('6-8', 26))),
+        item('db-pullover', A, n(2, S('6-8', 26))),
+        item('incline-reverse-fly', A, n(3, S('12-15', 7))),
+        item('incline-db-curl', A, n(2, S('10-12', 16))),
+        item('hammer-curl', A, n(2, S('8-10', 22)), 'Reps par bras'),
+        item('hanging-leg-raise', CORE, n(4, S(10))),
+        item('dead-bug', CORE, n(4, S(10))),
+        item('side-plank', CORE, n(4, T(30, 6)), 'Gauche / droite'),
+        item('plank', CORE, n(4, T(30))),
       ],
     },
     {
-      id: 'tpl-coaching', name: 'Coaching cours co', day: 3, time: '18:00', kind: 'coaching',
-      notes: 'Une semaine sur deux (alterne avec le fractionné).',
-      items: [item('group-class', '', [C(null, 60)])],
+      id: 'tpl-swim', name: 'Natation (Jean Zay)', day: 3, time: '18:00', kind: 'swim', notes: '',
+      items: [item('swim', '', [C(null, 45)])],
     },
     {
-      id: 'tpl-intervals', name: 'Run fractionné', day: 3, time: '18:00', kind: 'run',
-      notes: 'Une semaine sur deux. Échauffement 10 min EF (6:00–6:30/km) · 5 × (1 min rapide 5:30/km + 1 min récup 7–8 min/km) · Retour au calme 5 min EF.',
-      items: [item('interval-run', '', [C(null, 25)])],
-    },
-    {
-      id: 'tpl-legs', name: 'Legs', day: 5, time: '09:00', kind: 'strength', notes: WARMUP_NOTE,
+      id: 'tpl-legs', name: 'Legs', day: 4, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      blocks: { [CORE]: { ...coreCfg } },
       items: [
         item('back-squat', A, [W(8, 40), W('6-8', 60), S('6-8', 75), S('6-8', 60)]),
         item('barbell-deadlift', A, n(3, S('6-8', 60))),
         item('leg-extension', A, n(3, S('12-15', 42.5))),
         item('lying-leg-curl', A, n(3, S('10-12', 40))),
-        item('db-split-squat', A, n(2, S(8, 15))),
+        item('db-split-squat', A, n(2, S(8, 15)), 'Reps par jambe'),
         item('seated-calf-raise', A, n(3, S('12-15', 35))),
         ...coreFloor(),
       ],
     },
     {
-      id: 'tpl-run-fri', name: 'Run EF', day: 5, time: '17:30', kind: 'run',
-      notes: 'Endurance fondamentale · max 140 BPM.',
+      id: 'tpl-coaching', name: 'Coaching cours co', day: 4, time: '18:00', kind: 'coaching',
+      notes: 'Une semaine sur deux (alterne avec le run EF).',
+      items: [item('group-class', '', [C(null, 60)])],
+    },
+    {
+      id: 'tpl-run-thu', name: 'Run EF', day: 4, time: '18:00', kind: 'run',
+      notes: 'Une semaine sur deux (alterne avec le coaching). Endurance fondamentale · max 140 BPM.',
       items: [item('run', '', [C(2, null)])],
     },
     {
-      id: 'tpl-upper', name: 'Upper Conditioning', day: 6, time: '09:00', kind: 'strength', notes: WARMUP_NOTE,
+      id: 'tpl-upper', name: 'Upper Conditioning', day: 6, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      blocks: {
+        [UP]: { format: 'rounds', rounds: 2, restSec: 30, intervalSec: 60, capMin: 12 },
+        [HYP]: { format: 'rounds', rounds: 3, restSec: 30, intervalSec: 60, capMin: 12 },
+        [COND]: { format: 'emom', rounds: 4, restSec: 60, intervalSec: 60, capMin: 20 },
+      },
       items: [
-        item('pullup', 'Bloc A · Circuit upper power (2 tours)', n(2, S(10))),
-        item('clean-and-press', 'Bloc A · Circuit upper power (2 tours)', n(2, S(6, 25))),
-        item('dips', 'Bloc A · Circuit upper power (2 tours)', n(2, S(8, 10))),
-        item('upright-row', 'Bloc A · Circuit upper power (2 tours)', n(2, S(8, 25))),
-        item('barbell-bench', 'Bloc force · DC barre', [W(8, 40), W(8, 50), W(8, 60), S(8, 70), S(8, 60)]),
-        item('db-lateral-raise', 'Bloc B · Circuit upper hypertrophy (3 tours)', n(3, S(12, 10))),
-        item('barbell-curl', 'Bloc B · Circuit upper hypertrophy (3 tours)', n(3, S(8, 20))),
-        item('push-up', 'Bloc C · Conditioning EMOM (4 tours, 1 min récup)', n(4, S(15))),
-        item('plank', 'Bloc C · Conditioning EMOM (4 tours, 1 min récup)', n(4, T(30))),
-        item('mountain-climber', 'Bloc C · Conditioning EMOM (4 tours, 1 min récup)', n(4, T(30))),
-        item('rower', 'Bloc C · Conditioning EMOM (4 tours, 1 min récup)', n(4, C(0.15, null))),
+        item('pullup', UP, n(2, S(8))),
+        item('clean-and-press', UP, n(2, S(6, 25))),
+        item('dips', UP, n(2, S(8, 10))),
+        item('upright-row', UP, n(2, S(8, 25))),
+        item('barbell-bench', FORCE, [W(8, 40), W(8, 50), W(8, 60), S(6, 70), S(8, 60)]),
+        item('db-lateral-raise', HYP, n(3, S(8, 10))),
+        item('barbell-curl', HYP, n(3, S(8, 20))),
+        item('push-up', COND, n(4, S(15))),
+        item('plank', COND, n(4, T(30))),
+        item('mountain-climber', COND, n(4, T(30))),
+        item('rower', COND, n(4, C(0.15, null)), '150 m'),
         item('treadmill-walk', 'Retour au calme', [C(1.75, 15)], '7 km/h'),
       ],
     },
@@ -164,5 +184,38 @@ export function buildExerciseLibrary() {
 }
 
 export function buildPrimePhysique() {
-  return { exercises: buildExerciseLibrary(), templates: templates() };
+  return { exercises: buildExerciseLibrary(), templates: templates(), programRev: PROGRAM_REV };
+}
+
+/** Old seeded notes that changed with the new program (only replaced if the user kept them). */
+const OLD_NOTES = {
+  'incline-reverse-fly': 'Banc P30',
+  'db-overhead-triceps': 'Banc P60',
+  'db-shoulder-press': 'TEP 18 kg ×2 · 8 reps',
+  'back-squat': 'Rack P17 · Ceinture · TEP 75 kg hors barre · 8 reps',
+  dips: 'Lestés · P13',
+  'barbell-bench': 'Banc P8 · TEP 55 kg hors barre · 8 reps',
+};
+
+/**
+ * Swaps the seeded templates of a profile for the current program (history untouched).
+ * Templates the user created or generated are kept. Returns true if something changed.
+ */
+export function upgradeSeedProgram(pd) {
+  if ((pd.programRev || 1) >= PROGRAM_REV) return false;
+  pd.programRev = PROGRAM_REV;
+  if (!pd.templates?.some((t) => SEED_TEMPLATE_IDS.includes(t.id))) return true;
+  const fresh = templates();
+  const used = new Set(fresh.flatMap((t) => t.items.map((i) => i.exerciseId)));
+  for (const ex of buildExerciseLibrary()) {
+    const mine = pd.exercises.find((e) => e.id === ex.id);
+    if (!mine) {
+      // The new program needs it: bring it back even if it had been removed.
+      if (!used.has(ex.id)) continue;
+      pd.exercises.push(ex);
+      pd.removedExerciseIds = (pd.removedExerciseIds || []).filter((id) => id !== ex.id);
+    } else if (OLD_NOTES[ex.id] != null && mine.notes === OLD_NOTES[ex.id]) mine.notes = ex.notes;
+  }
+  pd.templates = [...fresh, ...pd.templates.filter((t) => !SEED_TEMPLATE_IDS.includes(t.id))];
+  return true;
 }
