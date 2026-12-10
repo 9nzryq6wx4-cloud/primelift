@@ -155,6 +155,13 @@ export function blockRecap(items, cfg) {
   return `<div class="recap"><span>Total séries <strong>${all}</strong></span><span>Hors séries MEC <strong>${work}</strong></span></div>`;
 }
 
+/** "+ Exercice dans ce bloc / ce circuit": inserts right after the block's last item. */
+export function addInBlockBtn(action, g, cfg) {
+  if (!g.name) return '';
+  const at = g.items.at(-1).idx + 1;
+  return `<button type="button" class="link add-in-block" data-action="${action}" data-block="${esc(g.name)}" data-at="${at}">${icon('plus')} Exercice dans ${cfg ? 'ce circuit' : 'ce bloc'}</button>`;
+}
+
 const stepFields = (key, label, s) => `<div class="row2 step-fields">
     <label class="field"><span>${label}</span><input data-bind="tpl-step" data-step="${key}" data-field="text" value="${esc(s?.text || '')}" placeholder="Aucun"></label>
     <label class="field narrow"><span>Min</span><input inputmode="numeric" data-bind="tpl-step" data-step="${key}" data-field="min" value="${esc(s?.min ?? '')}"></label>
@@ -170,6 +177,7 @@ function editorView() {
     const its = g.items.map((x) => x.it);
     return `${blockHeader(g.name, cfg, strength ? 'tpl-block' : '')}
       ${g.items.map(({ it, idx }) => (cfg ? circuitItemEditor(t, it, idx) : itemEditor(t, it, idx))).join('')}
+      ${addInBlockBtn('tpl-add-item', g, cfg)}
       ${blockRecap(its, cfg)}`;
   }).join('');
   return `${sheetBar(
@@ -357,14 +365,17 @@ on({
 on({
   'edit-template': (el) => openTemplateEditor(el.dataset.id),
   'new-template': (el) => openTemplateEditor(newTemplate(Number(el.dataset.day) || 0).id),
-  'tpl-add-item': () => {
+  'tpl-add-item': (el) => {
     const t = current();
+    const inBlock = el.dataset.block != null;
     openExercisePicker((exId) => {
       const type = exById(exId)?.type ?? 'weight';
-      const block = t.items.at(-1)?.block ?? '';
+      const block = inBlock ? el.dataset.block : (t.items.at(-1)?.block ?? '');
       const cfg = blockCfg(t, block);
-      const sets = cfg ? Array.from({ length: cfg.rounds }, () => ({ ...defaultSets(type)[0] })) : defaultSets(type);
-      t.items.push({ id: uid(), exerciseId: exId, block, sets, note: '' });
+      const rounds = cfg ? Math.max(cfg.rounds || 1, ...t.items.filter((i) => (i.block || '') === block).map((i) => i.sets.length)) : 0;
+      const sets = cfg ? Array.from({ length: rounds }, () => ({ ...defaultSets(type)[0] })) : defaultSets(type);
+      const at = inBlock ? Math.min(+el.dataset.at, t.items.length) : t.items.length;
+      t.items.splice(at, 0, { id: uid(), exerciseId: exId, block, sets, note: '' });
       save();
       refresh();
     });

@@ -24,6 +24,8 @@ const EXERCISES = [
   ['incline-db-curl', 'Curl incliné haltères', 'Biceps', 'weight', 'Haltères', 'Banc P30'],
   ['hammer-curl', 'Curl marteau', 'Biceps', 'weight', 'Haltères', 'Reps par bras'],
   ['hanging-leg-raise', 'Relevés de jambes suspendus', 'Abdos', 'bodyweight', 'Barre fixe', ''],
+  ['cable-crunch', 'Crunch à la poulie', 'Abdos', 'weight', 'Poulie', ''],
+  ['oblique-bench', 'Flexions obliques au banc à lombaires', 'Abdos', 'bodyweight', 'Banc à lombaires', ''],
   ['russian-twist', 'Russian twist avec poids', 'Abdos', 'weight', 'Disque / haltère', ''],
   ['side-plank', 'Gainage latéral lesté', 'Abdos', 'time', 'Disque', ''],
   ['dead-bug', 'Dead bug', 'Abdos', 'bodyweight', 'Tapis', ''],
@@ -70,7 +72,7 @@ const CORE = 'Bloc B · Circuit core';
 const coreCfg = { format: 'rounds', rounds: 4, restSec: 30, intervalSec: 60, capMin: 12 };
 
 /** Program revision: bump it to replace the seeded templates of existing profiles (see store.migrate). */
-export const PROGRAM_REV = 3;
+export const PROGRAM_REV = 4;
 /** Ids of every template ever seeded, so old ones can be swapped for the new program. */
 export const SEED_TEMPLATE_IDS = ['tpl-push', 'tpl-class-mon', 'tpl-swim', 'tpl-pull', 'tpl-coaching', 'tpl-intervals',
   'tpl-legs', 'tpl-run-fri', 'tpl-run-thu', 'tpl-upper', 'tpl-run-sun', 'tpl-run-wed'];
@@ -94,6 +96,7 @@ function templates() {
         item('db-shoulder-press', A, n(2, S('6-8', 18))),
         item('db-lateral-raise', A, n(3, S('12-15', 10))),
         item('db-overhead-triceps', A, n(3, S('10-12', 20))),
+        item('cable-crunch', CORE, n(4, S(12, 10))),
         item('mountain-climber', CORE, n(4, T(30))),
         item('side-plank', CORE, n(4, T(30, 6)), 'Gauche'),
         item('side-plank', CORE, n(4, T(30, 6)), 'Droite'),
@@ -148,13 +151,14 @@ function templates() {
         item('db-lateral-raise', HYP, n(3, S(8, 10))),
         item('barbell-curl', HYP, n(3, S(8, 20))),
         item('hanging-leg-raise', COND, n(4, S(10))),
-        item('push-up', COND, n(4, S(15))),
-        item('plank', COND, n(4, T(30))),
+        item('push-up', COND, n(4, S(12))),
+        item('oblique-bench', COND, n(4, S(20)), 'Gauche'),
+        item('oblique-bench', COND, n(4, S(20)), 'Droite'),
       ],
     },
     {
       id: 'tpl-legs', name: 'Lower Conditioning', day: 6, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
-      blocks: { [LCOND]: { format: 'emom', rounds: 4, restSec: 0, intervalSec: 60, capMin: 20 } },
+      blocks: { [LCOND]: { format: 'emom', rounds: 5, restSec: 0, intervalSec: 60, capMin: 20 } },
       items: [
         item('back-squat', A, [W(8, 40), W(8, 60), S('6-8', 75), S('6-8', 60)]),
         item('barbell-deadlift', A, n(3, S('6-8', 60))),
@@ -162,11 +166,10 @@ function templates() {
         item('lying-leg-curl', A, n(3, S('10-12', 40))),
         item('db-split-squat', A, n(2, S(8, 15))),
         item('seated-calf-raise', A, n(3, S('12-15', 35))),
-        item('wallball', LCOND, n(4, S(15, 9))),
-        item('box-jump', LCOND, n(4, S(6))),
-        item('side-plank', LCOND, n(4, T(30, 6)), 'Gauche'),
-        item('side-plank', LCOND, n(4, T(30, 6)), 'Droite'),
-        item('rower', LCOND, n(4, C(0.15, null))),
+        item('wallball', LCOND, n(5, S(15, 9))),
+        item('box-jump', LCOND, n(5, S(6))),
+        item('plank', LCOND, n(5, T(60))),
+        item('rower', LCOND, n(5, C(0.15, null))),
         item('treadmill-walk', 'Retour au calme', [C(1.75, 15)], '7 km/h'),
       ],
     },

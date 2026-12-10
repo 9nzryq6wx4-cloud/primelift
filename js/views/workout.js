@@ -11,7 +11,7 @@ import {
   fmtRest, fmtVolume, icon, inputVal, menuSheet, on, openSheet, parseNum, refresh, sheetBar, sheetOpen, toast, toLocalInput,
 } from '../ui.js';
 import { openExercisePicker } from './exercises.js';
-import { blockHeader, blockRecap, defaultSets } from './program.js';
+import { addInBlockBtn, blockHeader, blockRecap, defaultSets } from './program.js';
 
 let open = false;
 let rest = null; // { endAt, total, label }
@@ -353,6 +353,7 @@ function circuitCard(w, name, cfg) {
       </div>`;
     }).join('')}</div>
     <button type="button" class="link" data-action="wo-round-add" data-block="${esc(name)}">${icon('plus')} Ajouter un tour</button>
+    ${list.length ? addInBlockBtn('wo-add-exercise', { name, items: [{ idx: list.at(-1).i }] }, cfg) : ''}
   </div>`;
 }
 
@@ -384,6 +385,7 @@ export function renderWorkout() {
     if (cfg) return circuitCard(w, g.name, cfg);
     return `${blockHeader(g.name, null, '')}
       ${g.items.map(({ it, idx }) => entryCard(w, it, idx)).join('')}
+      ${addInBlockBtn('wo-add-exercise', g, null)}
       ${blockRecap(g.items.map((x) => x.it), null)}`;
   }).join('');
   el.innerHTML = `
@@ -592,13 +594,19 @@ on({
     closeSheet();
     rerender();
   },
-  'wo-add-exercise': () => {
+  'wo-add-exercise': (el) => {
+    const inBlock = el.dataset.block != null;
     openExercisePicker((exId) => {
       const w = active();
-      const block = w.entries.at(-1)?.block ?? '';
+      const block = inBlock ? el.dataset.block : (w.entries.at(-1)?.block ?? '');
       const e = buildEntry(exId, null, block);
       const cfg = blockCfg(w, block);
       if (cfg) e.sets = Array.from({ length: roundCount(blockEntries(w, block), cfg) }, () => clone(e.sets[0]));
+      if (inBlock) {
+        w.entries.splice(Math.min(+el.dataset.at, w.entries.length), 0, e);
+        rerender();
+        return;
+      }
       w.entries.push(e);
       rerender();
       const body = $('#workout .wo-body');

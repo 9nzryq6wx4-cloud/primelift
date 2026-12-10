@@ -1,6 +1,6 @@
 // Service worker: network-first with offline fallback.
 // Bump CACHE when shipping a new version so old assets are dropped.
-const CACHE = 'primelift-v6';
+const CACHE = 'primelift-v7';
 const ASSETS = [
   './',
   'index.html',

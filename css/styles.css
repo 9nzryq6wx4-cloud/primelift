@@ -676,3 +676,4 @@ b.up, b.down { font-weight: 800; }
 .stp-val.unset b { color: var(--text2); }
 .stp-all { font-size: 14px; padding: 8px 2px 0; }
 .stp-all .ic { width: 15px; height: 15px; }
+.add-in-block { display: flex; margin: 0 0 8px 4px; }
