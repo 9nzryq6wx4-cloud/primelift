@@ -3,7 +3,7 @@ import {
   data, deleteExercise, exById, exerciseUsage, mergeExercise, saveExercise,
 } from '../store.js';
 import { formatSet, lastEntry } from '../stats.js';
-import { guessRest, REST_CATS, restSeconds } from '../training.js';
+import { EXERCISE_REST_CATS, guessRest, REST_CATS, restSeconds } from '../training.js';
 import {
   $, actions, bind, closeSheet, confirmSheet, esc, EX_TYPES, fmtRest, icon, inputVal, MUSCLES, norm, on, openSheet, parseNum, refresh, segmented,
   sheetBar, toast,
@@ -164,7 +164,7 @@ function editorView() {
     </select></label>
     <label class="field"><span>Repos après une série</span><select data-bind="ex-draft" data-field="rest">
       <option value="" ${!draft.rest ? 'selected' : ''}>Automatique (${esc(REST_CATS[autoRest()].label.toLowerCase())} · ${fmtRest(restSeconds(autoRest()))})</option>
-      ${Object.entries(REST_CATS).map(([k, c]) => `<option value="${k}" ${draft.rest === k ? 'selected' : ''}>${esc(c.label)} · ${fmtRest(restSeconds(k))}</option>`).join('')}
+      ${Object.entries(EXERCISE_REST_CATS).map(([k, c]) => `<option value="${k}" ${draft.rest === k ? 'selected' : ''}>${esc(c.label)} · ${fmtRest(restSeconds(k))}</option>`).join('')}
     </select></label>
     ${draft.type === 'weight' || draft.type === 'bodyweight' ? `<label class="field"><span>Pas des boutons − / + (kg)</span>
       <input inputmode="decimal" data-bind="ex-draft" data-field="step" value="${esc(inputVal(draft.step))}" placeholder="${/halt[eè]re/i.test(`${draft.equipment} ${draft.name}`) ? '2' : '2,5'} (auto)"></label>` : ''}

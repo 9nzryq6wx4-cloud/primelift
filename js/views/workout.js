@@ -220,6 +220,9 @@ on({
   },
 });
 
+/** Smaller text in a set box when its value or placeholder is long ("10-12", "12,5"). */
+const fit = (v, ph) => (String(inputVal(v ?? ph) ?? '').length > 3 ? 'fit' : '');
+
 /** Warm-up (MEC) sets are tagged with a flame instead of a number. */
 export const setTagContent = (s, n) => (s.warmup ? icon('flame') : n);
 
@@ -252,9 +255,9 @@ function entryCard(w, e, i) {
         <span class="plan-main">${planLabel(s, type, pm)}</span>
         <span class="plan-prev">${p ? `préc. ${esc(formatSet(p, type))}` : 'préc. –'}</span>
       </button>
-      <input class="num ${live}" inputmode="${f1.mode}" data-bind="wo-set" data-commit="wo-set-scope" data-i="${i}" data-j="${j}" data-field="${f1.key}"
+      <input class="num ${live} ${fit(s[f1.key], plan[f1.key] ?? p?.[f1.key])}" inputmode="${f1.mode}" data-bind="wo-set" data-commit="wo-set-scope" data-i="${i}" data-j="${j}" data-field="${f1.key}"
         value="${esc(inputVal(s[f1.key]))}" placeholder="${esc(inputVal(plan[f1.key] ?? p?.[f1.key]))}">
-      <input class="num" inputmode="${f2.mode}" data-bind="wo-set" data-i="${i}" data-j="${j}" data-field="${f2.key}"
+      <input class="num ${fit(s[f2.key], f2.key === 'reps' ? (s.target ?? p?.reps) : (plan[f2.key] ?? p?.[f2.key]))}" inputmode="${f2.mode}" data-bind="wo-set" data-i="${i}" data-j="${j}" data-field="${f2.key}"
         value="${esc(inputVal(s[f2.key]))}" placeholder="${esc(inputVal(f2.key === 'reps' ? (s.target ?? p?.reps) : (plan[f2.key] ?? p?.[f2.key])))}">
       <button type="button" class="check-btn ${s.done ? 'on' : ''}" data-action="wo-check" data-i="${i}" data-j="${j}" aria-label="Valider la série">${icon('check')}</button>
     </div>${isAct ? stepperBar(w, e, i, j) : ''}`;
@@ -666,7 +669,9 @@ bind({
 
 /** Template sets matching the workout sets (same item, same kind, same position). */
 function programSets(w, e, sets) {
-  const it = tplById(w.templateId)?.items.find((x) => x.exerciseId === e.exerciseId && (x.block || '') === (e.block || ''));
+  const same = (x) => x.exerciseId === e.exerciseId && (x.block || '') === (e.block || '');
+  const items = tplById(w.templateId)?.items || [];
+  const it = items.find((x) => same(x) && (x.note || '') === (e.note || '')) || items.find(same);
   if (!it) return [];
   return sets.map((s) => {
     const k = e.sets.filter((x) => !!x.warmup === !!s.warmup).indexOf(s);
@@ -874,13 +879,17 @@ async function finish() {
   const w = active();
   const all = w.entries.flatMap((e) => e.sets);
   const pending = all.filter((s) => !s.done).length;
-  if (!all.length || pending === all.length) {
-    if (await confirmSheet('Aucune série validée', 'Valide au moins une série avec ✓ pour enregistrer la séance. Abandonner ?', 'Abandonner')) discard();
+  if (!all.length) {
+    if (await confirmSheet('Séance vide', 'Aucun exercice dans la séance. Abandonner ?', 'Abandonner')) discard();
     return;
   }
+  // Sets left unticked are kept (filled with the plan): deleting them is up to the user, never automatic.
   if (pending && !(await confirmSheet('Terminer la séance ?',
-    `${pending} série${pending > 1 ? 's' : ''} non validée${pending > 1 ? 's' : ''} ne ${pending > 1 ? 'seront' : 'sera'} pas enregistrée${pending > 1 ? 's' : ''}.`,
+    `${pending} série${pending > 1 ? 's' : ''} non cochée${pending > 1 ? 's' : ''} : ${pending > 1 ? 'elles seront enregistrées' : 'elle sera enregistrée'} avec les valeurs prévues. Tu pourras ${pending > 1 ? 'les' : 'la'} supprimer en modifiant la séance dans l’historique.`,
     'Terminer', false))) return;
+  for (const e of w.entries) {
+    e.sets.forEach((s, j) => { if (!s.done) fillSet(e, j, w); }); // if nothing can be filled, the set is still kept
+  }
 
   const now = new Date();
   const logs = Object.entries(w.circuitLog || {}).map(([b, txt]) => `${b} — ${txt}`);
@@ -899,7 +908,7 @@ async function finish() {
         name: exName(e.exerciseId, e.name),
         block: e.block || '',
         planWork: e.planWork ?? null,
-        sets: e.sets.filter((s) => s.done).map(({ done, ...s }) => s),
+        sets: e.sets.map(({ done, ...s }) => s),
       }))
       .filter((e) => e.sets.length),
   };
@@ -1035,8 +1044,8 @@ function beep(count = 3) {
   navigator.vibrate?.(count > 1 ? 300 : 120);
 }
 
-/** Rest presets offered on the timer (item 2.2 of the feedback): 30 s, 1 min 30, 3 min, then ±30 s. */
-const PRESETS = [30, 90, 180];
+/** Rest presets offered on the timer: 30 s, 1 min 30, 2 min (MEC), 3 min, then ±30 s. */
+const PRESETS = [30, 90, 120, 180];
 
 function startRest(sec, label = 'Repos') {
   rest = { endAt: Date.now() + sec * 1000, total: sec, label };

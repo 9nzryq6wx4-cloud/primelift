@@ -1,6 +1,6 @@
 // Local persistence (localStorage). Several profiles can live on one device,
 // each with its own exercises, program, sessions and body metrics.
-import { buildExerciseLibrary, buildPrimePhysique, PROGRAM_REV, upgradeSeedProgram } from './seed.js';
+import { buildExerciseLibrary, buildPrimePhysique, importPdfBilan, PROGRAM_REV, upgradeSeedProgram } from './seed.js';
 import { norm } from './ui.js';
 
 const KEY = 'primelift.v1';
@@ -33,8 +33,10 @@ function migrate(d) {
   for (const p of d.profiles || []) {
     p.settings ??= {};
     p.settings.restHeavy ??= 180;
+    p.settings.restWarm ??= 120;
     p.settings.restIso ??= 90;
     p.settings.restLight ??= 30;
+    if (d.data?.[p.id]) importPdfBilan(d.data[p.id], p.settings);
   }
   return d;
 }
@@ -82,9 +84,9 @@ export function createProfile(name, { program = true } = {}) {
     id: uid(),
     name: name.trim() || 'Moi',
     createdAt: new Date().toISOString(),
-    settings: { restHeavy: 180, restIso: 90, restLight: 30, sex: '', heightCm: null, neckCm: null, hipCm: null },
+    settings: { restHeavy: 180, restWarm: 120, restIso: 90, restLight: 30, sex: '', heightCm: null, neckCm: null, hipCm: null },
   };
-  const d = emptyData();
+  const d = { ...emptyData(), bilanImported: true }; // the PDF measures belong to the existing profile only
   if (program) Object.assign(d, buildPrimePhysique());
   else {
     d.exercises = buildExerciseLibrary();
@@ -328,7 +330,7 @@ export function importPayload(obj) {
     const p = { ...clone(obj.profile), id: uid() };
     if (db.profiles.some((x) => x.name === p.name)) p.name += ' (import)';
     db.profiles.push(p);
-    db.data[p.id] = { ...emptyData(), ...clone(obj.data), activeWorkout: null };
+    db.data[p.id] = { ...emptyData(), ...clone(obj.data), activeWorkout: null, bilanImported: true }; // someone else's profile: no PDF measures
     migrate(db);
     db.activeProfileId = p.id;
     save();

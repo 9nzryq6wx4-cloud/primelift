@@ -65,6 +65,7 @@ export function setTotals(items) {
 
 export const REST_CATS = {
   heavy: { label: 'Gros exercice', key: 'restHeavy', def: 180 },
+  warm: { label: 'Gros exercice · MEC', key: 'restWarm', def: 120 },
   iso: { label: 'Isolation', key: 'restIso', def: 90 },
   light: { label: 'Poids du corps, gainage, circuit', key: 'restLight', def: 30 },
 };
@@ -73,18 +74,21 @@ export const REST_CATS = {
 const HEAVY = new Set(['pullup', 'db-bench', 'db-incline-press', 'db-shoulder-press', 'incline-db-row', 'one-arm-db-row',
   'back-squat', 'barbell-deadlift', 'db-split-squat', 'barbell-bench', 'clean-and-press', 'dips']);
 
-/** Rest category for a set: the exercise's own setting, otherwise guessed. */
+/** Categories an exercise can be given (the MEC one is derived from "Gros exercice"). */
+export const EXERCISE_REST_CATS = Object.fromEntries(Object.entries(REST_CATS).filter(([k]) => k !== 'warm'));
+
+/** Rest category for a set: the exercise's own setting, otherwise guessed. Warm-ups (MEC) of big lifts rest less. */
 export function restCategory(exerciseId, set = {}) {
   const ex = exById(exerciseId);
-  if (ex?.rest && REST_CATS[ex.rest]) return ex.rest;
-  return guessRest(exerciseId, ex?.type || 'weight', set);
+  const cat = ex?.rest && EXERCISE_REST_CATS[ex.rest] ? ex.rest : guessRest(exerciseId, ex?.type || 'weight', set);
+  return cat === 'heavy' && set.warmup ? 'warm' : cat;
 }
 
-/** Category picked automatically: big lifts 3 min, other loaded exercises 1 min 30, the rest 30 s. */
+/** Category picked automatically: big lifts 3 min (2 min in MEC), other loaded exercises 1 min 30, the rest 30 s. */
 export function guessRest(exerciseId, type, set = {}) {
   const role = CATALOG.find((c) => c.id === exerciseId)?.role;
   const big = HEAVY.has(exerciseId) || role === 'main' || role === 'compound';
-  if (type === 'bodyweight') return big && set.weight ? 'heavy' : 'light'; // tractions/dips lestées = gros exo
+  if (type === 'bodyweight') return big && (set.weight || set.warmup) ? 'heavy' : 'light'; // tractions/dips lestées ou en MEC = gros exo
   if (type !== 'weight') return 'light';
   return big ? 'heavy' : 'iso';
 }

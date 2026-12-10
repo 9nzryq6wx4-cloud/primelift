@@ -25,7 +25,7 @@ const EXERCISES = [
   ['hammer-curl', 'Curl marteau', 'Biceps', 'weight', 'Haltères', 'Reps par bras'],
   ['hanging-leg-raise', 'Relevés de jambes suspendus', 'Abdos', 'bodyweight', 'Barre fixe', ''],
   ['russian-twist', 'Russian twist avec poids', 'Abdos', 'weight', 'Disque / haltère', ''],
-  ['side-plank', 'Gainage latéral lesté G/D', 'Abdos', 'time', 'Disque', ''],
+  ['side-plank', 'Gainage latéral lesté', 'Abdos', 'time', 'Disque', ''],
   ['dead-bug', 'Dead bug', 'Abdos', 'bodyweight', 'Tapis', ''],
   ['plank', 'Gainage planche sur les coudes', 'Abdos', 'time', 'Tapis', ''],
   ['back-squat', 'Squat à la barre', 'Quadriceps', 'weight', 'Barre', 'Rack P17 (hauteur barre) · Ceinture · TEP 75 kg hors barre · 8 reps'],
@@ -40,6 +40,8 @@ const EXERCISES = [
   ['barbell-bench', 'Développé couché barre', 'Pectoraux', 'weight', 'Barre', 'Banc P8 (hauteur barre) · TEP 55 kg hors barre · 8 reps'],
   ['barbell-curl', 'Curl à la barre', 'Biceps', 'weight', 'Barre', 'Ceinture'],
   ['push-up', 'Pompes', 'Pectoraux', 'bodyweight', 'Poids du corps', ''],
+  ['wallball', 'Wall ball', 'Full body', 'weight', 'Médecine-ball', ''],
+  ['box-jump', 'Box jump', 'Quadriceps', 'bodyweight', 'Box', ''],
   ['mountain-climber', 'Mountain climber', 'Cardio', 'time', 'Poids du corps', ''],
   ['rower', 'Rameur', 'Cardio', 'cardio', 'Rameur', '150 m = 0,15 km'],
   ['treadmill-walk', 'Marche sur tapis', 'Cardio', 'cardio', 'Tapis', ''],
@@ -67,45 +69,42 @@ const A = 'Bloc A · Musculation';
 const CORE = 'Bloc B · Circuit core';
 const coreCfg = { format: 'rounds', rounds: 4, restSec: 30, intervalSec: 60, capMin: 12 };
 
-const coreFloor = () => [
-  item('lying-leg-raise', CORE, n(4, S(15))),
-  item('flutter-kicks', CORE, n(4, S(15))),
-  item('oblique-crunch-l', CORE, n(4, S(15))),
-  item('tuck-v-crunch', CORE, n(4, S(15))),
-];
-
 /** Program revision: bump it to replace the seeded templates of existing profiles (see store.migrate). */
-export const PROGRAM_REV = 2;
+export const PROGRAM_REV = 3;
 /** Ids of every template ever seeded, so old ones can be swapped for the new program. */
 export const SEED_TEMPLATE_IDS = ['tpl-push', 'tpl-class-mon', 'tpl-swim', 'tpl-pull', 'tpl-coaching', 'tpl-intervals',
-  'tpl-legs', 'tpl-run-fri', 'tpl-run-thu', 'tpl-upper', 'tpl-run-sun'];
+  'tpl-legs', 'tpl-run-fri', 'tpl-run-thu', 'tpl-upper', 'tpl-run-sun', 'tpl-run-wed'];
 
 function templates() {
   const UP = 'Bloc A · Circuit upper power';
   const FORCE = 'Bloc force · DC barre';
   const HYP = 'Bloc B · Circuit upper hypertrophy';
   const COND = 'Bloc C · Circuit conditioning';
+  const LCOND = 'Bloc B · Circuit conditioning';
+  const ALT = 'Une semaine sur deux.';
   return [
     {
       id: 'tpl-push', name: 'Push', day: 1, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
       blocks: { [CORE]: { ...coreCfg } },
       items: [
-        item('pullup', A, n(2, W('6-8'))),
+        item('pullup', A, n(2, W(6)), 'PDC'),
         item('db-bench', A, [W(10, 30), W(5, 40), W(2, 44), S('6-8', 48), S('6-8', 46)]),
         item('cable-fly-high', A, n(3, S('12-15', 12.5))),
         item('db-incline-press', A, n(2, S('6-8', 36))),
         item('db-shoulder-press', A, n(2, S('6-8', 18))),
         item('db-lateral-raise', A, n(3, S('12-15', 10))),
         item('db-overhead-triceps', A, n(3, S('10-12', 20))),
-        ...coreFloor(),
+        item('mountain-climber', CORE, n(4, T(30))),
+        item('side-plank', CORE, n(4, T(30, 6)), 'Gauche'),
+        item('side-plank', CORE, n(4, T(30, 6)), 'Droite'),
       ],
     },
     {
-      id: 'tpl-class-mon', name: 'Cours collectif', day: 1, time: '19:00', kind: 'class', notes: '19 h ou 20 h',
+      id: 'tpl-class-mon', name: 'Cours collectif', day: 1, time: '19:00', kind: 'class', notes: '',
       items: [item('group-class', '', [C(null, 45)])],
     },
     {
-      id: 'tpl-pull', name: 'Pull', day: 3, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      id: 'tpl-pull', name: 'Pull', day: 2, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
       blocks: { [CORE]: { ...coreCfg } },
       items: [
         item('pullup', A, [W(4), W(4), S('4-6', 10), S('4-6', 10)], 'Lestées'),
@@ -114,66 +113,62 @@ function templates() {
         item('db-pullover', A, n(2, S('6-8', 26))),
         item('incline-reverse-fly', A, n(3, S('12-15', 7))),
         item('incline-db-curl', A, n(2, S('10-12', 16))),
-        item('hammer-curl', A, n(2, S('8-10', 22)), 'Reps par bras'),
+        item('hammer-curl', A, n(2, S('8-10', 22))),
         item('hanging-leg-raise', CORE, n(4, S(10))),
         item('dead-bug', CORE, n(4, S(10))),
-        item('side-plank', CORE, n(4, T(30, 6)), 'Gauche / droite'),
-        item('plank', CORE, n(4, T(30))),
+        item('plank', CORE, n(4, T(60))),
       ],
     },
     {
-      id: 'tpl-swim', name: 'Natation (Jean Zay)', day: 3, time: '18:00', kind: 'swim', notes: '',
-      items: [item('swim', '', [C(null, 45)])],
+      id: 'tpl-run-wed', name: 'Run EF', day: 3, time: '06:30', kind: 'run',
+      notes: 'Endurance fondamentale · max 140 BPM.',
+      items: [item('run', '', [C(8.5, null)])],
     },
     {
-      id: 'tpl-legs', name: 'Legs', day: 4, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
-      blocks: { [CORE]: { ...coreCfg } },
-      items: [
-        item('back-squat', A, [W(8, 40), W('6-8', 60), S('6-8', 75), S('6-8', 60)]),
-        item('barbell-deadlift', A, n(3, S('6-8', 60))),
-        item('leg-extension', A, n(3, S('12-15', 42.5))),
-        item('lying-leg-curl', A, n(3, S('10-12', 40))),
-        item('db-split-squat', A, n(2, S(8, 15)), 'Reps par jambe'),
-        item('seated-calf-raise', A, n(3, S('12-15', 35))),
-        ...coreFloor(),
-      ],
+      id: 'tpl-swim', name: 'Natation', day: 3, time: '18:00', kind: 'swim', notes: `${ALT} Alterne avec le coaching.`,
+      items: [item('swim', '', [C(null, 40)])],
     },
     {
-      id: 'tpl-coaching', name: 'Coaching cours co', day: 4, time: '18:00', kind: 'coaching',
-      notes: 'Une semaine sur deux (alterne avec le run EF).',
+      id: 'tpl-coaching', name: 'Coaching cours co', day: 3, time: '18:00', kind: 'coaching', notes: `${ALT} Alterne avec la natation.`,
       items: [item('group-class', '', [C(null, 60)])],
     },
     {
-      id: 'tpl-run-thu', name: 'Run EF', day: 4, time: '18:00', kind: 'run',
-      notes: 'Une semaine sur deux (alterne avec le coaching). Endurance fondamentale · max 140 BPM.',
-      items: [item('run', '', [C(2, null)])],
-    },
-    {
-      id: 'tpl-upper', name: 'Upper Conditioning', day: 6, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      id: 'tpl-upper', name: 'Upper Conditioning', day: 5, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
       blocks: {
         [UP]: { format: 'rounds', rounds: 2, restSec: 30, intervalSec: 60, capMin: 12 },
         [HYP]: { format: 'rounds', rounds: 3, restSec: 30, intervalSec: 60, capMin: 12 },
-        [COND]: { format: 'emom', rounds: 4, restSec: 60, intervalSec: 60, capMin: 20 },
+        [COND]: { ...coreCfg },
       },
       items: [
-        item('pullup', UP, n(2, S(8))),
+        item('pullup', UP, n(2, S(8)), 'PDC'),
         item('clean-and-press', UP, n(2, S(6, 25))),
         item('dips', UP, n(2, S(8, 10))),
         item('upright-row', UP, n(2, S(8, 25))),
         item('barbell-bench', FORCE, [W(8, 40), W(8, 50), W(8, 60), S(6, 70), S(8, 60)]),
         item('db-lateral-raise', HYP, n(3, S(8, 10))),
         item('barbell-curl', HYP, n(3, S(8, 20))),
+        item('hanging-leg-raise', COND, n(4, S(10))),
         item('push-up', COND, n(4, S(15))),
         item('plank', COND, n(4, T(30))),
-        item('mountain-climber', COND, n(4, T(30))),
-        item('rower', COND, n(4, C(0.15, null)), '150 m'),
-        item('treadmill-walk', 'Retour au calme', [C(1.75, 15)], '7 km/h'),
       ],
     },
     {
-      id: 'tpl-run-sun', name: 'Run EF', day: 7, time: '18:00', kind: 'run',
-      notes: 'Endurance fondamentale · max 140 BPM.',
-      items: [item('run', '', [C(8.5, null)])],
+      id: 'tpl-legs', name: 'Lower Conditioning', day: 6, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
+      blocks: { [LCOND]: { format: 'emom', rounds: 4, restSec: 0, intervalSec: 60, capMin: 20 } },
+      items: [
+        item('back-squat', A, [W(8, 40), W(8, 60), S('6-8', 75), S('6-8', 60)]),
+        item('barbell-deadlift', A, n(3, S('6-8', 60))),
+        item('leg-extension', A, n(3, S('12-15', 45))),
+        item('lying-leg-curl', A, n(3, S('10-12', 40))),
+        item('db-split-squat', A, n(2, S(8, 15))),
+        item('seated-calf-raise', A, n(3, S('12-15', 35))),
+        item('wallball', LCOND, n(4, S(15, 9))),
+        item('box-jump', LCOND, n(4, S(6))),
+        item('side-plank', LCOND, n(4, T(30, 6)), 'Gauche'),
+        item('side-plank', LCOND, n(4, T(30, 6)), 'Droite'),
+        item('rower', LCOND, n(4, C(0.15, null))),
+        item('treadmill-walk', 'Retour au calme', [C(1.75, 15)], '7 km/h'),
+      ],
     },
   ];
 }
@@ -197,6 +192,9 @@ const OLD_NOTES = {
   'barbell-bench': 'Banc P8 · TEP 55 kg hors barre · 8 reps',
 };
 
+/** Old seeded names that changed with the new program (only replaced if the user kept them). */
+const OLD_NAMES = { 'side-plank': 'Gainage latéral lesté G/D' };
+
 /**
  * Swaps the seeded templates of a profile for the current program (history untouched).
  * Templates the user created or generated are kept. Returns true if something changed.
@@ -214,8 +212,39 @@ export function upgradeSeedProgram(pd) {
       if (!used.has(ex.id)) continue;
       pd.exercises.push(ex);
       pd.removedExerciseIds = (pd.removedExerciseIds || []).filter((id) => id !== ex.id);
-    } else if (OLD_NOTES[ex.id] != null && mine.notes === OLD_NOTES[ex.id]) mine.notes = ex.notes;
+    } else {
+      if (OLD_NOTES[ex.id] != null && mine.notes === OLD_NOTES[ex.id]) mine.notes = ex.notes;
+      if (OLD_NAMES[ex.id] === mine.name) mine.name = ex.name;
+    }
   }
   pd.templates = [...fresh, ...pd.templates.filter((t) => !SEED_TEMPLATE_IDS.includes(t.id))];
+  return true;
+}
+
+/** "Bilan hebdomadaire" page of the PDF: past measures, and the 24/12 line as the goal. Neck for the body-fat estimate. */
+const BILAN = {
+  metrics: [
+    { date: '2026-10-07', weight: 90.5, waist: 88 },
+    { date: '2026-11-05', weight: 89.6, waist: 87 },
+    { date: '2026-12-03', weight: 91.75, waist: 87 },
+  ],
+  goals: { weight: 88, waist: 85, date: '2026-12-24' },
+  neckCm: 41,
+};
+
+/**
+ * One-shot import of the PDF measures into the profile that follows the Prime Physique program.
+ * Dates already measured are left alone. Returns true if something changed.
+ */
+export function importPdfBilan(pd, settings) {
+  if (pd.bilanImported) return false;
+  pd.bilanImported = true;
+  if (!pd.templates?.some((t) => SEED_TEMPLATE_IDS.includes(t.id))) return true;
+  pd.metrics ??= [];
+  for (const m of BILAN.metrics) {
+    if (!pd.metrics.some((x) => x.date === m.date)) pd.metrics.push({ id: `bilan-${m.date}`, ...m });
+  }
+  pd.goals = { ...(pd.goals || {}), ...BILAN.goals };
+  if (settings && settings.neckCm == null) settings.neckCm = BILAN.neckCm;
   return true;
 }
