@@ -29,19 +29,22 @@ export function groupBlocks(items) {
   return out;
 }
 
-/** "4 tours · 30 s récup", "EMOM 4 tours · 1 min / exercice · 1 min récup"… */
+/** "3 tours · 3 min récup en fin de tour", "EMOM 5 tours · 1 min / exercice · sans récup"… */
 export function circuitLabel(cfg, count = null) {
   const r = `${cfg.rounds} tour${cfg.rounds > 1 ? 's' : ''}`;
   const rest = cfg.restSec ? `${fmtSec(cfg.restSec)} récup` : 'sans récup';
   switch (cfg.format) {
     case 'emom': return `EMOM ${r} · ${fmtSec(cfg.intervalSec || 60)} / exercice · ${rest}`;
     case 'amrap': return `AMRAP ${cfg.capMin || 12} min · max de tours`;
-    case 'fortime': return `Chrono · ${r} · ${rest}`;
-    default: return `${r}${count ? ` × ${count} exercices` : ''} · ${rest} entre les tours`;
+    case 'fortime': return `Chrono · ${r} · ${rest} en fin de tour`;
+    default: return `${r}${count ? ` × ${count} exercices` : ''} · ${rest} en fin de tour`;
   }
 }
 
-const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
+/** Circuits where each exercise has its own rest before the next one (EMOM and AMRAP run on the clock). */
+export const restBetween = (cfg) => !!cfg && (cfg.format === 'rounds' || cfg.format === 'fortime');
+
+export const fmtSec = (s) => (s < 60 ? `${s} s` : s % 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
 
 /** EMOM stations of a block, in order: exercises then the rest slot. */
 export function emomStations(entries, cfg) {
@@ -50,7 +53,46 @@ export function emomStations(entries, cfg) {
   return st;
 }
 
-/** Totals for the PDF recap: every set, and sets without warm-ups (MEC). */
+// ---------- Set kinds ----------
+
+/**
+ * A set is a working set, an "E" (échauffement: light warm-up of the exercise) or a "MEC" (montée en charge:
+ * ramp-up towards the working load). Both are `warmup: true`, so totals and stats leave them out;
+ * `wu: 'E'` tells them apart (older warm-ups without it are MEC).
+ */
+export const setKind = (s) => (s?.warmup ? (s.wu === 'E' ? 'E' : 'MEC') : '');
+export function setSetKind(s, k) {
+  s.warmup = !!k;
+  if (k === 'E') s.wu = 'E';
+  else delete s.wu;
+}
+export const nextSetKind = (k) => ({ '': 'E', E: 'MEC', MEC: '' })[k];
+export const SET_KIND_LABELS = { '': 'Série de travail', E: 'Échauffement (E)', MEC: 'Montée en charge (MEC)' };
+/** Same kind of set (for matching the previous session, applying a load to "the other sets"…). */
+export const sameKind = (a, b) => setKind(a) === setKind(b);
+
+/** "2 E + 1 MEC" for a list of sets. */
+export function warmupSummary(sets) {
+  const e = sets.filter((s) => setKind(s) === 'E').length;
+  const m = sets.filter((s) => setKind(s) === 'MEC').length;
+  return [e && `${e} E`, m && `${m} MEC`].filter(Boolean).join(' + ');
+}
+
+// ---------- Rest input ("30", "1:30", "3 min", "2min30") ----------
+
+export function parseRest(v) {
+  const t = String(v ?? '').trim().toLowerCase().replace(',', '.');
+  if (!t) return null;
+  let m = t.match(/^(\d+):(\d{1,2})$/);
+  if (m) return +m[1] * 60 + +m[2];
+  m = t.match(/^(\d+(?:\.\d+)?)\s*(?:min|mn|m)\s*(\d+)?\s*(?:s|sec)?$/);
+  if (m) return Math.round(+m[1] * 60) + (+m[2] || 0);
+  m = t.match(/^(\d+)\s*(?:s|sec)?$/);
+  return m ? +m[1] : null;
+}
+export const restInput = (sec) => (sec == null ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+
+/** Totals for the PDF recap: every set, and sets without warm-ups (E and MEC). */
 export function setTotals(items) {
   let all = 0;
   let work = 0;
@@ -77,7 +119,7 @@ const HEAVY = new Set(['pullup', 'db-bench', 'db-incline-press', 'db-shoulder-pr
 /** Categories an exercise can be given (the MEC one is derived from "Gros exercice"). */
 export const EXERCISE_REST_CATS = Object.fromEntries(Object.entries(REST_CATS).filter(([k]) => k !== 'warm'));
 
-/** Rest category for a set: the exercise's own setting, otherwise guessed. Warm-ups (MEC) of big lifts rest less. */
+/** Rest category for a set: the exercise's own setting, otherwise guessed. Warm-ups (E / MEC) of big lifts rest less. */
 export function restCategory(exerciseId, set = {}) {
   const ex = exById(exerciseId);
   const cat = ex?.rest && EXERCISE_REST_CATS[ex.rest] ? ex.rest : guessRest(exerciseId, ex?.type || 'weight', set);
@@ -97,6 +139,9 @@ export const restSeconds = (cat) => {
   const c = REST_CATS[cat] || REST_CATS.iso;
   return Number(settings()[c.key]) || c.def;
 };
+
+/** Rest after a set of a classic block: the exercise's own rest in this session (working sets), else automatic. */
+export const setRest = (item, set) => (!set.warmup && item.rest != null ? item.rest : restSeconds(restCategory(item.exerciseId, set)));
 
 // ---------- Units ----------
 

@@ -4,14 +4,17 @@ import {
 } from '../store.js';
 import { formatSet, lastEntry, parseRange, readyToProgress, recordsInSession, sessionStats } from '../stats.js';
 import {
-  blockCfg, emomStations, FORMATS, groupBlocks, loadHint, restCategory, restSeconds,
+  blockCfg, emomStations, fmtSec, FORMATS, groupBlocks, loadHint, parseRest, restBetween, restInput, sameKind, SET_KIND_LABELS,
+  setKind, setRest, setSetKind, warmupSummary,
 } from '../training.js';
 import {
   $, actions, bind, choiceSheet, closeAllSheets, closeSheet, commit, confirmSheet, esc, FIELDS, fmtClock, fmtDate, fmtDuration, fmtNum,
   fmtRest, fmtVolume, icon, inputVal, menuSheet, on, openSheet, parseNum, refresh, sheetBar, sheetOpen, toast, toLocalInput,
 } from '../ui.js';
 import { openExercisePicker } from './exercises.js';
-import { addInBlockBtn, blockHeader, blockRecap, defaultSets } from './program.js';
+import {
+  addInBlockBtn, blockHeader, blockRecap, cleanBlocks, defaultSets, openPlacement, setRowClass, setTag,
+} from './program.js';
 
 let open = false;
 let rest = null; // { endAt, total, label }
@@ -29,6 +32,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 function buildSet(t) {
   return {
     warmup: !!t.warmup,
+    ...(t.warmup && t.wu === 'E' ? { wu: 'E' } : {}),
     target: t.reps != null ? String(t.reps) : null,
     plan: { weight: t.weight ?? null, time: t.time ?? null, distance: t.distance ?? null, duration: t.duration ?? null },
     weight: null, reps: null, time: null, distance: null, duration: null,
@@ -36,11 +40,12 @@ function buildSet(t) {
   };
 }
 
-function buildEntry(exerciseId, targets, block = '', note = '') {
+/** `rest` (s): rest after each working set (classic block) or before the next exercise (circuit); null = automatic. */
+function buildEntry(exerciseId, targets, block = '', note = '', rest = null) {
   const ex = exById(exerciseId);
   const sets = (targets?.length ? targets : defaultSets(ex?.type || 'weight')).map(buildSet);
   return {
-    id: uid(), exerciseId, name: ex?.name ?? 'Exercice', block, note,
+    id: uid(), exerciseId, name: ex?.name ?? 'Exercice', block, note, rest: rest ?? null,
     planWork: sets.filter((s) => !s.warmup).length,
     sets,
   };
@@ -69,7 +74,7 @@ function begin(w) {
 export function startCustom({ name, kind = 'strength', items, blocks = {}, prep = null, stretch = null }) {
   begin({
     name, kind, blocks: clone(blocks), steps: steps({ prep, stretch }),
-    entries: items.map((i) => buildEntry(i.exerciseId, i.sets, i.block, i.note)),
+    entries: items.map((i) => buildEntry(i.exerciseId, i.sets, i.block, i.note, i.rest)),
   });
 }
 
@@ -84,7 +89,7 @@ on({
     const t = tplById(el.dataset.id);
     begin({
       templateId: t.id, name: t.name, kind: t.kind, blocks: clone(t.blocks || {}), steps: steps(t),
-      entries: t.items.map((i) => buildEntry(i.exerciseId, i.sets, i.block, i.note)),
+      entries: t.items.map((i) => buildEntry(i.exerciseId, i.sets, i.block, i.note, i.rest)),
     });
   },
   'start-empty': () => begin({ name: 'Séance libre', entries: [] }),
@@ -94,7 +99,7 @@ on({
     const t = tplById(s.templateId);
     begin({
       templateId: s.templateId, name: s.name, kind: s.kind, blocks: clone(s.blocks || t?.blocks || {}), steps: steps(t),
-      entries: s.entries.map((e) => buildEntry(e.exerciseId, e.sets.map((x) => ({ ...x, reps: x.reps ?? x.target })), e.block)),
+      entries: s.entries.map((e) => buildEntry(e.exerciseId, e.sets.map((x) => ({ ...x, reps: x.reps ?? x.target })), e.block, e.note, e.rest)),
     });
   },
   'edit-session': (el) => {
@@ -183,10 +188,10 @@ function stepperBar(w, e, i, j) {
       <button type="button" class="stp-btn" data-action="wo-stp" data-i="${i}" data-j="${j}" data-f="${f}" data-d="1" aria-label="Plus ${fmtNum(st)}">+</button>
     </div>`;
   };
-  const rest = e.sets.filter((x, k) => k !== j && !x.done && !!x.warmup === !!s.warmup && (x.weight ?? x.plan?.weight) !== s.weight);
+  const rest = e.sets.filter((x, k) => k !== j && !x.done && sameKind(x, s) && (x.weight ?? x.plan?.weight) !== s.weight);
   return `<div class="stepper">
     <div class="stp-row">${group(f1.key)}${group(f2.key)}</div>
-    ${s.weight != null && rest.length ? `<button type="button" class="link stp-all" data-action="wo-stp-all" data-i="${i}" data-j="${j}">${icon('repeat')} ${esc(inputVal(s.weight))} kg ${rest.length > 1 ? `sur les ${rest.length} autres séries` : 'sur l’autre série'} ${s.warmup ? 'de MEC' : 'de travail'}</button>` : ''}
+    ${s.weight != null && rest.length ? `<button type="button" class="link stp-all" data-action="wo-stp-all" data-i="${i}" data-j="${j}">${icon('repeat')} ${esc(inputVal(s.weight))} kg ${rest.length > 1 ? `sur les ${rest.length} autres séries` : 'sur l’autre série'} ${s.warmup ? `en ${setKind(s)}` : 'de travail'}</button>` : ''}
   </div>`;
 }
 
@@ -205,7 +210,7 @@ on({
   'wo-stp-all': (el) => {
     const e = active().entries[+el.dataset.i];
     const s = e.sets[+el.dataset.j];
-    e.sets.forEach((x) => { if (x !== s && !x.done && !!x.warmup === !!s.warmup) x.weight = s.weight; });
+    e.sets.forEach((x) => { if (x !== s && !x.done && sameKind(x, s)) x.weight = s.weight; });
     rerender();
   },
   // Tap a set number: the − / + bar moves to it; tap again for the set options.
@@ -223,8 +228,6 @@ on({
 /** Smaller text in a set box when its value or placeholder is long ("10-12", "12,5"). */
 const fit = (v, ph) => (String(inputVal(v ?? ph) ?? '').length > 3 ? 'fit' : '');
 
-/** Warm-up (MEC) sets are tagged with a flame instead of a number. */
-export const setTagContent = (s, n) => (s.warmup ? icon('flame') : n);
 
 function entryCard(w, e, i) {
   const ex = exById(e.exerciseId);
@@ -249,8 +252,8 @@ function entryCard(w, e, i) {
     const plan = s.plan || {};
     const live = markOf(s[f1.key], plan[f1.key]);
     const isAct = act && act.i === i && act.j === j;
-    return `<div class="set-row wo-grid ${s.done ? 'done' : ''} ${s.warmup ? 'warm' : ''} ${isAct ? 'act' : ''}">
-      <button type="button" class="set-tag" data-action="wo-set-tag" data-i="${i}" data-j="${j}" aria-label="${s.warmup ? 'Série de montée en charge' : `Série ${n + 1}`}">${setTagContent(s, s.warmup ? n : ++n)}</button>
+    return `<div class="set-row wo-grid ${s.done ? 'done' : ''} ${setRowClass(s)} ${isAct ? 'act' : ''}">
+      <button type="button" class="set-tag" data-action="wo-set-tag" data-i="${i}" data-j="${j}" aria-label="${s.warmup ? esc(SET_KIND_LABELS[setKind(s)]) : `Série ${n + 1}`}">${setTag(s, s.warmup ? n : ++n)}</button>
       <button type="button" class="plan-cell" data-action="wo-plan" data-i="${i}" data-j="${j}" aria-label="Modifier le prévu">
         <span class="plan-main">${planLabel(s, type, pm)}</span>
         <span class="plan-prev">${p ? `préc. ${esc(formatSet(p, type))}` : 'préc. –'}</span>
@@ -264,7 +267,7 @@ function entryCard(w, e, i) {
   }).join('');
   const notes = [ex?.notes, e.note, loadHint(e.exerciseId)].filter(Boolean).join(' · ');
   const work = e.sets.filter((s) => !s.warmup).length;
-  const warm = e.sets.length - work;
+  const warm = warmupSummary(e.sets);
   const lastTime = [
     loadUp && 'charge augmentée',
     loadDown && 'charge réduite',
@@ -276,7 +279,7 @@ function entryCard(w, e, i) {
       <div class="grow">
         <strong class="entry-name">${esc(ex?.name ?? e.name)}</strong>
         ${notes ? `<small class="muted">${esc(notes)}</small>` : ''}
-        <span class="entry-meta">${work ? `<span class="count ${setsMark}">${work} série${work > 1 ? 's' : ''}</span>${warm ? ` + ${warm} MEC` : ''}` : `${warm} série${warm > 1 ? 's' : ''} de MEC`}</span>
+        <span class="entry-meta">${work ? `<span class="count ${setsMark}">${work} série${work > 1 ? 's' : ''}</span>${warm ? ` + ${warm}` : ''}` : `Séries : ${warm}`}${e.rest != null && !w.mode ? ` · repos ${fmtSec(e.rest)}` : ''}</span>
         ${lastTime.length ? `<span class="badge ${loadDown || setsMark === 'down' ? (loadUp || setsMark === 'up' ? 'mixed' : 'bad') : 'good'}">La dernière fois : ${esc(lastTime.join(', '))}</span>` : ''}
         ${prog ? `<span class="badge good">${icon('arrowUp')} PROG OK · tente plus lourd</span>` : ''}
       </div>
@@ -293,6 +296,32 @@ function entryCard(w, e, i) {
 const blockEntries = (w, name) => w.entries.map((e, i) => ({ e, i })).filter(({ e }) => (e.block || '') === name);
 const roundCount = (list, cfg) => Math.max(cfg.rounds || 1, ...list.map(({ e }) => e.sets.length));
 const roundDone = (list, r) => list.every(({ e }) => !e.sets[r] || e.sets[r].done);
+
+/** An entry that lands in a circuit gets one set per round (working sets already logged are kept), and a rest. */
+function fitEntryToBlock(w, e) {
+  const cfg = blockCfg(w, e.block);
+  if (!cfg) return;
+  const others = blockEntries(w, e.block).filter((x) => x.e !== e);
+  const rounds = Math.max(cfg.rounds || 1, ...others.map((x) => x.e.sets.length));
+  const work = e.sets.filter((s) => !s.warmup);
+  const base = work.at(-1) || e.sets[0] || buildEntry(e.exerciseId).sets[0];
+  e.sets = Array.from({ length: rounds }, (_, r) => work[r] || { ...buildSet({}), target: base.target, plan: { ...(base.plan || {}) } });
+  if (restBetween(cfg) && e.rest == null) e.rest = others[0]?.e.rest ?? 30;
+}
+
+/** In a circuit: after an exercise, its own rest before the next one; after the last one of a round, the end-of-round rest. */
+function circuitRest(w, e, r) {
+  const cfg = blockCfg(w, e.block);
+  if (w.mode || !restBetween(cfg)) return;
+  const list = blockEntries(w, e.block);
+  if (roundDone(list, r)) {
+    if (r < roundCount(list, cfg) - 1 && cfg.restSec) startRest(cfg.restSec, 'Récup fin de tour');
+    return;
+  }
+  const k = list.findIndex((x) => x.e === e);
+  const next = list.slice(k + 1).find((x) => x.e.sets[r] && !x.e.sets[r].done) || list.find((x) => x.e.sets[r] && !x.e.sets[r].done);
+  if (e.rest && next) startRest(e.rest, `Repos · ensuite ${exName(next.e.exerciseId, next.e.name)}`);
+}
 
 function circuitTarget(e) {
   const type = typeOf(e);
@@ -336,10 +365,11 @@ function circuitCard(w, name, cfg) {
       <li><button type="button" class="circuit-ex ${emom?.entry === e ? 'live' : ''}" data-action="wo-plan" data-i="${i}" data-j="0" data-all="1">
         <span class="cx-n">${k + 1}</span>
         <span class="grow"><strong>${esc(exName(e.exerciseId, e.name))}</strong>
-          <small class="muted">${esc([circuitTarget(e), e.note, loadHint(e.exerciseId)].filter(Boolean).join(' · '))}</small></span>
+          <small class="muted">${esc([circuitTarget(e), e.note, loadHint(e.exerciseId)].filter(Boolean).join(' · '))}</small>
+          ${restBetween(cfg) && k < list.length - 1 && e.rest ? `<small class="cx-rest">${icon('timer')} ${esc(fmtSec(e.rest))} de repos</small>` : ''}</span>
         ${icon('edit', 'muted')}</button>
         <button type="button" class="icon-btn" data-action="wo-entry-menu" data-i="${i}" aria-label="Options">${icon('more')}</button></li>`).join('')}
-      ${cfg.restSec ? `<li class="circuit-rest"><span class="cx-n">${icon('timer')}</span><span class="grow muted">Récupération ${fmtRest(cfg.restSec)}${cfg.format === 'emom' ? ' (dernière minute du tour)' : ' entre les tours'}</span></li>` : ''}
+      ${cfg.restSec ? `<li class="circuit-rest"><span class="cx-n">${icon('timer')}</span><span class="grow muted">Récupération ${fmtRest(cfg.restSec)}${cfg.format === 'emom' ? ' (dernière minute du tour)' : ' en fin de tour'}</span></li>` : ''}
     </ol>
     ${timerPanel(w, name, cfg, list)}
     <div class="rounds">${[...Array(rounds).keys()].map((r) => {
@@ -522,7 +552,7 @@ on({
     const err = fillSet(e, j, w);
     if (err) return toast(err);
     // Item 2 of the feedback: warm-ups start the rest timer too, with a duration that depends on the exercise.
-    if (!w.mode && typeOf(e) !== 'cardio') startRest(restSeconds(restCategory(e.exerciseId, s)));
+    if (!w.mode && typeOf(e) !== 'cardio') startRest(setRest(e, s));
     w.focus = null;
     rerender();
   },
@@ -537,14 +567,14 @@ on({
     const d = { i: el.dataset.i, j: el.dataset.j };
     menuSheet('Série', [
       { label: 'Modifier le prévu (charge, reps cible)', action: 'wo-plan', data: d, icon: 'edit' },
-      { label: s.warmup ? 'Marquer comme série de travail' : 'Marquer comme échauffement (MEC)', action: 'wo-set-warm', data: d },
+      ...['', 'E', 'MEC'].filter((k) => k !== setKind(s)).map((k) => ({ label: `Passer en ${SET_KIND_LABELS[k].toLowerCase()}`, action: 'wo-set-warm', data: { ...d, k } })),
       { label: 'Dupliquer la série', action: 'wo-set-dup', data: d, icon: 'plus' },
       { label: 'Supprimer la série', action: 'wo-set-del', data: d, icon: 'trash', danger: true },
     ]);
   },
   'wo-set-warm': (el) => {
     const s = active().entries[+el.dataset.i].sets[+el.dataset.j];
-    s.warmup = !s.warmup;
+    setSetKind(s, el.dataset.k || '');
     closeSheet();
     rerender();
   },
@@ -564,8 +594,10 @@ on({
     const e = active().entries[i];
     const d = { i };
     menuSheet(exName(e.exerciseId, e.name), [
-      { label: 'Monter', action: 'wo-entry-move', data: { ...d, dir: -1 }, icon: 'up' },
-      { label: 'Descendre', action: 'wo-entry-move', data: { ...d, dir: 1 }, icon: 'down' },
+      { label: 'Déplacer (bloc, circuit ou seul)…', action: 'wo-entry-place', data: d, icon: 'move' },
+      { label: 'Monter dans le bloc', action: 'wo-entry-move', data: { ...d, dir: -1 }, icon: 'up' },
+      { label: 'Descendre dans le bloc', action: 'wo-entry-move', data: { ...d, dir: 1 }, icon: 'down' },
+      { label: 'Modifier le prévu et le repos', action: 'wo-plan', data: { ...d, j: 0, all: 1 }, icon: 'edit' },
       { label: 'Remplacer par un autre exercice', action: 'wo-entry-replace', data: d, icon: 'repeat' },
       { label: 'Retirer de la séance', action: 'wo-entry-remove', data: d, icon: 'trash', danger: true },
     ]);
@@ -576,14 +608,35 @@ on({
     const j = i + Number(el.dataset.dir);
     closeSheet();
     if (j < 0 || j >= list.length) return;
+    if ((list[i].block || '') !== (list[j].block || '')) return toast('Pour changer de bloc, utilise « Déplacer »');
     [list[i], list[j]] = [list[j], list[i]];
     rerender();
+  },
+  'wo-entry-place': (el) => {
+    const w = active();
+    const e = w.entries[+el.dataset.i];
+    closeSheet();
+    openPlacement({
+      owner: w, items: w.entries.filter((x) => x !== e), exerciseId: e.exerciseId, note: e.note,
+      preset: { at: +el.dataset.i, block: e.block || '' }, title: 'Déplacer', verb: 'Déplacer',
+    }, ({ at, block }) => {
+      if (active() !== w) return;
+      const was = !!blockCfg(w, e.block);
+      w.entries.splice(w.entries.indexOf(e), 1);
+      e.block = block;
+      if (was !== !!blockCfg(w, block)) e.rest = null;
+      w.entries.splice(Math.min(at, w.entries.length), 0, e);
+      fitEntryToBlock(w, e);
+      cleanBlocks(w);
+      rerender();
+    });
   },
   'wo-entry-replace': (el) => {
     const e = active().entries[+el.dataset.i];
     closeSheet();
     openExercisePicker((exId) => {
       const fresh = buildEntry(exId, null, e.block);
+      if (blockCfg(active(), e.block)) fresh.sets = e.sets.map(() => clone(fresh.sets[0]));
       const sameType = exById(exId)?.type === exById(e.exerciseId)?.type;
       Object.assign(e, { exerciseId: exId, name: fresh.name, sets: sameType ? e.sets : fresh.sets });
       rerender();
@@ -594,23 +647,18 @@ on({
     closeSheet();
     rerender();
   },
+  // « + Ajouter un exercice » (end of the session by default) or « + Exercice dans ce bloc / ce circuit » (end of that block).
   'wo-add-exercise': (el) => {
-    const inBlock = el.dataset.block != null;
+    const preset = el.dataset.at != null ? { at: +el.dataset.at, block: el.dataset.block } : null;
     openExercisePicker((exId) => {
       const w = active();
-      const block = inBlock ? el.dataset.block : (w.entries.at(-1)?.block ?? '');
-      const e = buildEntry(exId, null, block);
-      const cfg = blockCfg(w, block);
-      if (cfg) e.sets = Array.from({ length: roundCount(blockEntries(w, block), cfg) }, () => clone(e.sets[0]));
-      if (inBlock) {
-        w.entries.splice(Math.min(+el.dataset.at, w.entries.length), 0, e);
+      openPlacement({ owner: w, items: w.entries, exerciseId: exId, preset }, ({ at, block }) => {
+        if (active() !== w) return;
+        const e = buildEntry(exId, null, block);
+        w.entries.splice(Math.min(at, w.entries.length), 0, e);
+        fitEntryToBlock(w, e);
         rerender();
-        return;
-      }
-      w.entries.push(e);
-      rerender();
-      const body = $('#workout .wo-body');
-      body?.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+      });
     });
   },
   'wo-step': (el) => {
@@ -655,11 +703,14 @@ function planView() {
     time: [field('weight', 'Lest prévu (+kg)', 'decimal'), field('time', 'Durée prévue (s)', 'numeric')],
     cardio: [field('distance', 'Distance (km)', 'decimal'), field('duration', 'Durée (min)', 'decimal')],
   }[type];
-  const kind = circuit ? 'tours' : s.warmup ? 'séries d’échauffement' : 'séries de travail';
-  const count = e.sets.filter((x) => circuit || !!x.warmup === !!s.warmup).length;
+  const kind = circuit ? 'tours' : s.warmup ? `séries ${setKind(s)}` : 'séries de travail';
+  const count = e.sets.filter((x) => circuit || sameKind(x, s)).length;
+  const rl = restLabel(w, e);
   return `${sheetBar('<button type="button" class="link" data-action="close-sheet">Annuler</button>', exName(e.exerciseId, e.name))}
   <p class="muted small pad">Le prévu reste affiché comme repère ; ce que tu fais vraiment se saisit dans les cases de la série.${loadHint(e.exerciseId) ? ` Charges en ${esc(loadHint(e.exerciseId))}.` : ''}</p>
   <div class="card form"><div class="row2">${fields.join('')}</div>
+    ${rl ? `<label class="field"><span>${rl}</span><input class="input" inputmode="text" autocomplete="off" data-bind="wo-plan-rest"
+      value="${esc(restInput(planEdit.rest))}" placeholder="${circuit ? '0' : 'Automatique'}"></label>` : ''}
     ${w.templateId && tplById(w.templateId) ? `<label class="toggle"><input type="checkbox" data-bind="wo-plan-prog" ${planEdit.toProgram ? 'checked' : ''}>
       <span>Enregistrer aussi dans le programme</span></label>` : ''}
   </div>
@@ -673,13 +724,28 @@ bind({
     planEdit.draft[f] = f === 'target' ? (el.value.trim() || null) : parseNum(el.value);
   },
   'wo-plan-prog': (el) => { planEdit.toProgram = el.checked; },
+  'wo-plan-rest': (el) => { planEdit.restText = el.value; },
 });
+
+/** Label of the rest field of the plan sheet, '' when the entry has none (cardio, EMOM, AMRAP). */
+function restLabel(w, e) {
+  const cfg = blockCfg(w, e.block);
+  if (!cfg) return typeOf(e) === 'cardio' ? '' : 'Repos entre les séries de travail (vide = automatique)';
+  if (!restBetween(cfg)) return '';
+  return isLastInBlock(w, e) ? 'Récup en fin de tour (bloc entier)' : 'Repos avant l’exercice suivant';
+}
+const isLastInBlock = (w, e) => blockEntries(w, e.block).at(-1)?.e === e;
+
+/** Program item matching a workout entry (same exercise and block, same note when possible). */
+function programItem(w, e) {
+  const same = (x) => x.exerciseId === e.exerciseId && (x.block || '') === (e.block || '');
+  const items = tplById(w.templateId)?.items || [];
+  return items.find((x) => same(x) && (x.note || '') === (e.note || '')) || items.find(same) || null;
+}
 
 /** Template sets matching the workout sets (same item, same kind, same position). */
 function programSets(w, e, sets) {
-  const same = (x) => x.exerciseId === e.exerciseId && (x.block || '') === (e.block || '');
-  const items = tplById(w.templateId)?.items || [];
-  const it = items.find((x) => same(x) && (x.note || '') === (e.note || '')) || items.find(same);
+  const it = programItem(w, e);
   if (!it) return [];
   return sets.map((s) => {
     const k = e.sets.filter((x) => !!x.warmup === !!s.warmup).indexOf(s);
@@ -694,15 +760,28 @@ on({
     const s = e.sets[+el.dataset.j];
     if (!s) return;
     if (el.closest('.sheet')) closeSheet();
-    planEdit = { i: +el.dataset.i, j: +el.dataset.j, toProgram: false, draft: { ...(s.plan || {}), target: s.target } };
+    const cfg = blockCfg(w, e.block);
+    const rest = cfg && isLastInBlock(w, e) ? (cfg.restSec ?? 0) : e.rest;
+    planEdit = { i: +el.dataset.i, j: +el.dataset.j, toProgram: false, draft: { ...(s.plan || {}), target: s.target }, rest, restText: null };
     openSheet(planView);
   },
   'wo-plan-apply': (el) => {
     const w = active();
     const e = w.entries[planEdit.i];
     const s = e.sets[planEdit.j];
-    const circuit = !!blockCfg(w, e.block);
+    const cfg = blockCfg(w, e.block);
+    const circuit = !!cfg;
     const { target, ...plan } = planEdit.draft;
+    let rest = planEdit.rest;
+    if (planEdit.restText != null) {
+      rest = parseRest(planEdit.restText);
+      if (planEdit.restText.trim() && rest == null) return toast('Repos : écris par ex. 30, 1:30 ou 3 min');
+    }
+    const endRest = circuit && isLastInBlock(w, e);
+    if (restLabel(w, e)) {
+      if (endRest) cfg.restSec = rest ?? 0;
+      else e.rest = circuit ? (rest ?? 0) : rest;
+    }
     const sets = el.dataset.scope === 'all' ? e.sets.filter((x) => circuit || !!x.warmup === !!s.warmup) : [s];
     sets.forEach((x) => {
       x.plan = { ...(x.plan || {}), ...plan };
@@ -713,6 +792,13 @@ on({
         Object.assign(x, plan);
         if (x.reps !== undefined || target != null) x.reps = target;
       });
+      const t = tplById(w.templateId);
+      const it = programItem(w, e);
+      if (restLabel(w, e) && it) {
+        if (endRest) { if (blockCfg(t, e.block)) blockCfg(t, e.block).restSec = cfg.restSec; }
+        else if (e.rest == null) delete it.rest;
+        else it.rest = e.rest;
+      }
     }
     closeSheet();
     rerender();
@@ -766,7 +852,7 @@ function validateRound(w, name, r, auto = false) {
   if (!w.mode && cfg.format === 'fortime' && allDone && w.timer?.block === name) {
     return stopTimer(w, `Chrono : ${fmtClock(timerElapsed(w.timer))} pour ${rounds} tours`);
   }
-  if (!w.mode && !auto && cfg.restSec && cfg.format !== 'amrap' && cfg.format !== 'emom' && r < rounds - 1) startRest(cfg.restSec, 'Récup');
+  if (!w.mode && !auto && cfg.restSec && cfg.format !== 'amrap' && cfg.format !== 'emom' && r < rounds - 1) startRest(cfg.restSec, 'Récup fin de tour');
   rerender();
 }
 
@@ -779,6 +865,7 @@ on({
     else {
       const err = fillSet(e, +el.dataset.j, w);
       if (err) return toast(err);
+      circuitRest(w, e, +el.dataset.j);
     }
     rerender();
   },
@@ -915,6 +1002,8 @@ async function finish() {
         exerciseId: e.exerciseId,
         name: exName(e.exerciseId, e.name),
         block: e.block || '',
+        ...(e.note ? { note: e.note } : {}),
+        ...(e.rest != null ? { rest: e.rest } : {}),
         planWork: e.planWork ?? null,
         sets: e.sets.map(({ done, ...s }) => s),
       }))
@@ -1109,7 +1198,8 @@ export function tickWorkout() {
     const label = rest.label;
     stopRest();
     beep();
-    toast(label === 'Repos' || label === 'Récup' ? 'Repos terminé · série suivante !' : `${label} : c’est fini !`);
+    const next = label.match(/ensuite (.+)$/)?.[1];
+    toast(next ? `Go : ${next} !` : /^(Repos|Récup)/.test(label) ? 'Repos terminé · série suivante !' : `${label} : c’est fini !`);
     return;
   }
   const el = $('#rest');

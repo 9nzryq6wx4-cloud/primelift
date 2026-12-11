@@ -1,5 +1,5 @@
 // Default exercise library + "Prime Physique" weekly program, transcribed from the PDF.
-// Set fields: reps (target, may be a range "6-8"), weight (kg), warmup (= "MEC", mise en charge),
+// Set fields: reps (target, may be a range "6-8"), weight (kg), warmup (E = échauffement, wu: 'E'; MEC = montée en charge),
 // time (seconds), distance (km), duration (minutes).
 // Weights: dumbbells = per dumbbell; barbells = total plates, bar excluded.
 // "P…" = setting of the bench (incline), seat or bar height.
@@ -37,6 +37,7 @@ const EXERCISES = [
   ['db-split-squat', 'Split squat haltères', 'Quadriceps', 'weight', 'Haltères', 'TEP 15 kg ×2 · 8 reps · reps par jambe'],
   ['seated-calf-raise', 'Extension mollets assis', 'Mollets', 'weight', 'Machine', ''],
   ['clean-and-press', 'Clean and press', 'Full body', 'weight', 'Barre', 'Ceinture'],
+  ['push-press', 'Push press', 'Épaules', 'weight', 'Barre', 'Ceinture'],
   ['dips', 'Dips', 'Triceps', 'bodyweight', 'Barres parallèles', 'Lestés · hauteur P13'],
   ['upright-row', 'Rowing debout à la barre', 'Épaules', 'weight', 'Barre', 'Ceinture'],
   ['barbell-bench', 'Développé couché barre', 'Pectoraux', 'weight', 'Barre', 'Banc P8 (hauteur barre) · TEP 55 kg hors barre · 8 reps'],
@@ -54,6 +55,7 @@ const EXERCISES = [
 ];
 
 // --- tiny builders ---
+const E = (reps, weight = null) => ({ reps: String(reps), weight, warmup: true, wu: 'E' });
 const W = (reps, weight = null) => ({ reps: String(reps), weight, warmup: true });
 const S = (reps, weight = null) => ({ reps: String(reps), weight, warmup: false });
 const n = (count, set) => Array.from({ length: count }, () => ({ ...set }));
@@ -61,7 +63,9 @@ const T = (time, weight = null) => ({ time, weight, warmup: false });
 const C = (distance, duration) => ({ distance, duration, warmup: false });
 
 let itemSeq = 0;
-const item = (exerciseId, block, sets, note = '') => ({ id: `it-${++itemSeq}`, exerciseId, block, sets, note });
+/** `rest` (s): in a circuit, rest after this exercise (the last one's is the block's end-of-round rest). */
+const item = (exerciseId, block, sets, note = '', rest = undefined) =>
+  ({ id: `it-${++itemSeq}`, exerciseId, block, sets, note, ...(rest != null ? { rest } : {}) });
 
 /** Steps shown in the live workout before / after the exercises. */
 const PREP = { text: 'Cardio léger 3 min + mobilité 5 min', min: 8 };
@@ -69,17 +73,18 @@ const STRETCH = { text: 'Étirements', min: 5 };
 
 const A = 'Bloc A · Musculation';
 const CORE = 'Bloc B · Circuit core';
-const coreCfg = { format: 'rounds', rounds: 4, restSec: 30, intervalSec: 60, capMin: 12 };
+/** Circuit "par tours": each exercise has its own rest (item.rest), restSec = rest at the end of the round. */
+const tours = (rounds, restSec) => ({ format: 'rounds', rounds, restSec, intervalSec: 60, capMin: 12 });
 
 /** Program revision: bump it to replace the seeded templates of existing profiles (see store.migrate). */
-export const PROGRAM_REV = 4;
+export const PROGRAM_REV = 5;
 /** Ids of every template ever seeded, so old ones can be swapped for the new program. */
 export const SEED_TEMPLATE_IDS = ['tpl-push', 'tpl-class-mon', 'tpl-swim', 'tpl-pull', 'tpl-coaching', 'tpl-intervals',
   'tpl-legs', 'tpl-run-fri', 'tpl-run-thu', 'tpl-upper', 'tpl-run-sun', 'tpl-run-wed'];
 
 function templates() {
   const UP = 'Bloc A · Circuit upper power';
-  const FORCE = 'Bloc force · DC barre';
+  const TECH = 'Bloc technique · DC barre';
   const HYP = 'Bloc B · Circuit upper hypertrophy';
   const COND = 'Bloc C · Circuit conditioning';
   const LCOND = 'Bloc B · Circuit conditioning';
@@ -87,19 +92,19 @@ function templates() {
   return [
     {
       id: 'tpl-push', name: 'Push', day: 1, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
-      blocks: { [CORE]: { ...coreCfg } },
+      blocks: { [CORE]: tours(3, 30) },
       items: [
-        item('pullup', A, n(2, W(6)), 'PDC'),
-        item('db-bench', A, [W(10, 30), W(5, 40), W(2, 44), S('6-8', 48), S('6-8', 46)]),
+        item('pullup', A, n(2, E(4)), 'PDC'),
+        item('db-bench', A, [E(10, 30), W(5, 40), W(2, 44), S('6-8', 48), S('6-8', 46)]),
         item('cable-fly-high', A, n(3, S('12-15', 12.5))),
         item('db-incline-press', A, n(2, S('6-8', 36))),
         item('db-shoulder-press', A, n(2, S('6-8', 18))),
         item('db-lateral-raise', A, n(3, S('12-15', 10))),
         item('db-overhead-triceps', A, n(3, S('10-12', 20))),
-        item('cable-crunch', CORE, n(4, S(12, 10))),
-        item('mountain-climber', CORE, n(4, T(30))),
-        item('side-plank', CORE, n(4, T(30, 6)), 'Gauche'),
-        item('side-plank', CORE, n(4, T(30, 6)), 'Droite'),
+        item('cable-crunch', CORE, n(3, S(10, 10)), '', 15),
+        item('mountain-climber', CORE, n(3, T(30)), '', 15),
+        item('side-plank', CORE, n(3, T(30, 6)), 'Gauche', 15),
+        item('side-plank', CORE, n(3, T(30, 6)), 'Droite', 30),
       ],
     },
     {
@@ -108,18 +113,18 @@ function templates() {
     },
     {
       id: 'tpl-pull', name: 'Pull', day: 2, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
-      blocks: { [CORE]: { ...coreCfg } },
+      blocks: { [CORE]: tours(3, 30) },
       items: [
-        item('pullup', A, [W(4), W(4), S('4-6', 10), S('4-6', 10)], 'Lestées'),
+        item('pullup', A, [E(4), E(4), S('4-6', 10), S('4-6', 10)], 'Lestées'),
         item('incline-db-row', A, n(3, S('6-8', 22))),
         item('one-arm-db-row', A, n(2, S('6-8', 26))),
         item('db-pullover', A, n(2, S('6-8', 26))),
         item('incline-reverse-fly', A, n(3, S('12-15', 7))),
         item('incline-db-curl', A, n(2, S('10-12', 16))),
         item('hammer-curl', A, n(2, S('8-10', 22))),
-        item('hanging-leg-raise', CORE, n(4, S(10))),
-        item('dead-bug', CORE, n(4, S(10))),
-        item('plank', CORE, n(4, T(60))),
+        item('hanging-leg-raise', CORE, n(3, S(10)), '', 15),
+        item('dead-bug', CORE, n(3, S(10)), '', 15),
+        item('plank', CORE, n(3, T(60)), '', 30),
       ],
     },
     {
@@ -137,30 +142,27 @@ function templates() {
     },
     {
       id: 'tpl-upper', name: 'Upper Conditioning', day: 5, time: '06:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
-      blocks: {
-        [UP]: { format: 'rounds', rounds: 2, restSec: 30, intervalSec: 60, capMin: 12 },
-        [HYP]: { format: 'rounds', rounds: 3, restSec: 30, intervalSec: 60, capMin: 12 },
-        [COND]: { ...coreCfg },
-      },
+      blocks: { [UP]: tours(2, 180), [HYP]: tours(3, 120), [COND]: tours(3, 30) },
       items: [
-        item('pullup', UP, n(2, S(8)), 'PDC'),
-        item('clean-and-press', UP, n(2, S(6, 25))),
-        item('dips', UP, n(2, S(8, 10))),
-        item('upright-row', UP, n(2, S(8, 25))),
-        item('barbell-bench', FORCE, [W(8, 40), W(8, 50), W(8, 60), S(6, 70), S(8, 60)]),
-        item('db-lateral-raise', HYP, n(3, S(8, 10))),
-        item('barbell-curl', HYP, n(3, S(8, 20))),
-        item('hanging-leg-raise', COND, n(4, S(10))),
-        item('push-up', COND, n(4, S(12))),
-        item('oblique-bench', COND, n(4, S(20)), 'Gauche'),
-        item('oblique-bench', COND, n(4, S(20)), 'Droite'),
+        item('pullup', '', n(2, E(4)), 'PDC'),
+        item('pullup', UP, n(2, S(8)), 'PDC', 30),
+        item('dips', UP, n(2, S(8, 10)), '', 30),
+        item('upright-row', UP, n(2, S(8, 25)), '', 30),
+        item('push-press', UP, n(2, S(6, 25)), '', 180),
+        item('barbell-bench', TECH, [E(8, 40), W(8, 50), S('8-10', 60), S('8-10', 60)]),
+        item('db-lateral-raise', HYP, n(3, S(8, 10)), '', 30),
+        item('barbell-curl', HYP, n(3, S(8, 20)), '', 120),
+        item('hanging-leg-raise', COND, n(3, S(10)), '', 15),
+        item('push-up', COND, n(3, S(10)), '', 15),
+        item('side-plank', COND, n(3, T(30, 6)), 'Gauche', 15),
+        item('side-plank', COND, n(3, T(30, 6)), 'Droite', 30),
       ],
     },
     {
       id: 'tpl-legs', name: 'Lower Conditioning', day: 6, time: '09:00', kind: 'strength', notes: '', prep: { ...PREP }, stretch: { ...STRETCH },
       blocks: { [LCOND]: { format: 'emom', rounds: 5, restSec: 0, intervalSec: 60, capMin: 20 } },
       items: [
-        item('back-squat', A, [W(8, 40), W(8, 60), S('6-8', 75), S('6-8', 60)]),
+        item('back-squat', A, [E(8, 40), W(8, 60), S('6-8', 75), S('6-8', 60)]),
         item('barbell-deadlift', A, n(3, S('6-8', 60))),
         item('leg-extension', A, n(3, S('12-15', 45))),
         item('lying-leg-curl', A, n(3, S('10-12', 40))),

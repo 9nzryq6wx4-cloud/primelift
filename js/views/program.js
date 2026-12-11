@@ -1,9 +1,12 @@
 // Weekly program (the PDF's "Programme hebdomadaire") + template editor.
 import {
-  deleteTemplate, duplicateTemplate, exById, kindOf, kinds, newTemplate, save, saveSoon, sortedTemplates, tplById, uid,
+  deleteTemplate, duplicateTemplate, exById, exName, kindOf, kinds, newTemplate, save, saveSoon, sortedTemplates, tplById, uid,
 } from '../store.js';
 import { formatSet, readyToProgress } from '../stats.js';
-import { blockCfg, circuitLabel, defaultCircuit, FORMATS, groupBlocks, loadHint, setTotals } from '../training.js';
+import {
+  blockCfg, circuitLabel, defaultCircuit, FORMATS, groupBlocks, loadHint, nextSetKind, parseRest, restBetween, restCategory,
+  restInput, restSeconds, SET_KIND_LABELS, setKind, setSetKind, setTotals,
+} from '../training.js';
 import {
   bind, choiceSheet, closeSheet, commit, confirmSheet, DAYS, esc, FIELDS, icon, inputVal, kindStyle, on, openSheet, parseNum,
   refresh, sheetBar, toast,
@@ -85,6 +88,16 @@ function setInput(idx, j, f, s, all = false) {
     value="${esc(inputVal(s[f.key]))}" placeholder="${isReps ? '8-12' : '–'}">`;
 }
 
+/** Neighbour k is in the same block as item i (up / down only move within a block; « Déplacer » goes anywhere). */
+const sameBlock = (items, i, k) => !!items[k] && (items[i].block || '') === (items[k].block || '');
+
+/** Set number, « E » (échauffement) or a flame (montée en charge). */
+export function setTag(s, n) {
+  const k = setKind(s);
+  return k === 'E' ? '<b class="tag-e">E</b>' : k === 'MEC' ? icon('flame') : n;
+}
+export const setRowClass = (s) => (setKind(s) === 'E' ? 'warm wu-e' : s.warmup ? 'warm' : '');
+
 function itemHead(t, it, idx) {
   const ex = exById(it.exerciseId);
   const hint = loadHint(it.exerciseId);
@@ -94,43 +107,55 @@ function itemHead(t, it, idx) {
         ${ex?.notes || hint ? `<small class="muted">${esc([ex?.notes, hint].filter(Boolean).join(' · '))}</small>` : ''}
         ${readyToProgress(it) ? `<span class="badge good">${icon('arrowUp')} PROG OK · augmente la charge</span>` : ''}
       </div>
-      <button type="button" class="icon-btn" data-action="tpl-move" data-idx="${idx}" data-dir="-1" aria-label="Monter" ${idx === 0 ? 'disabled' : ''}>${icon('up')}</button>
-      <button type="button" class="icon-btn" data-action="tpl-move" data-idx="${idx}" data-dir="1" aria-label="Descendre" ${idx === t.items.length - 1 ? 'disabled' : ''}>${icon('down')}</button>
+      <button type="button" class="icon-btn" data-action="tpl-move" data-idx="${idx}" data-dir="-1" aria-label="Monter" ${sameBlock(t.items, idx, idx - 1) ? '' : 'disabled'}>${icon('up')}</button>
+      <button type="button" class="icon-btn" data-action="tpl-move" data-idx="${idx}" data-dir="1" aria-label="Descendre" ${sameBlock(t.items, idx, idx + 1) ? '' : 'disabled'}>${icon('down')}</button>
+      <button type="button" class="icon-btn" data-action="tpl-place" data-idx="${idx}" aria-label="Déplacer dans la séance">${icon('move')}</button>
       <button type="button" class="icon-btn danger" data-action="tpl-remove-item" data-idx="${idx}" aria-label="Retirer">${icon('trash')}</button>
-    </div>
-    <input class="block-input" placeholder="Bloc (ex : Bloc A · Musculation)" data-commit="tpl-block-name" data-idx="${idx}" value="${esc(it.block || '')}">`;
+    </div>`;
 }
 
 function itemEditor(t, it, idx) {
   const type = exById(it.exerciseId)?.type || 'weight';
   const [f1, f2] = FIELDS[type];
+  const work = it.sets.find((s) => !s.warmup) || it.sets[0] || {};
+  const auto = restSeconds(restCategory(it.exerciseId, work));
   let n = 0;
   return `<div class="card item">
     ${itemHead(t, it, idx)}
     <div class="sets-head tpl-grid"><span>Série</span><span>${f1.label}</span><span>${f2.key === 'reps' ? 'Reps cible' : f2.label}</span><span></span></div>
-    ${it.sets.map((s, j) => `<div class="set-row tpl-grid ${s.warmup ? 'warm' : ''}">
-      <button type="button" class="set-tag" data-action="tpl-toggle-warm" data-idx="${idx}" data-j="${j}" aria-label="Montée en charge oui/non">${s.warmup ? icon('flame') : ++n}</button>
+    ${it.sets.map((s, j) => `<div class="set-row tpl-grid ${setRowClass(s)}">
+      <button type="button" class="set-tag" data-action="tpl-toggle-warm" data-idx="${idx}" data-j="${j}" aria-label="${esc(SET_KIND_LABELS[setKind(s)])} · touche pour changer">${setTag(s, s.warmup ? n : ++n)}</button>
       ${setInput(idx, j, f1, s)}${setInput(idx, j, f2, s)}
       <button type="button" class="icon-btn" data-action="tpl-remove-set" data-idx="${idx}" data-j="${j}" aria-label="Supprimer la série">${icon('x')}</button>
     </div>`).join('')}
     <div class="item-foot">
       <button type="button" class="link" data-action="tpl-add-set" data-idx="${idx}">${icon('plus')} Série</button>
+      ${type === 'cardio' ? '' : `<label class="rest-mini" title="Repos entre les séries de travail">${icon('timer')}
+        <input class="num" inputmode="text" autocomplete="off" data-commit="tpl-rest" data-idx="${idx}" value="${esc(restInput(it.rest))}" placeholder="${esc(restInput(auto))}" aria-label="Repos entre les séries (vide = automatique)"></label>`}
       <input class="note-input" placeholder="Note (tempo, prise…)" data-bind="tpl-item" data-idx="${idx}" data-field="note" value="${esc(it.note || '')}">
     </div>
   </div>`;
 }
 
-/** In a circuit every round has the same target: one row, applied to all rounds. */
-function circuitItemEditor(t, it, idx) {
+/** Rest box of a circuit exercise: its own rest, or for the last one the end-of-round rest of the block. */
+function circuitRestInput(t, it, idx, cfg, last) {
+  return last
+    ? `<input class="num" inputmode="text" autocomplete="off" data-commit="tpl-rest" data-block="${esc(it.block)}" value="${esc(restInput(cfg.restSec || 0))}" placeholder="0" aria-label="Récup en fin de tour">`
+    : `<input class="num" inputmode="text" autocomplete="off" data-commit="tpl-rest" data-idx="${idx}" value="${esc(restInput(it.rest ?? 0))}" placeholder="0" aria-label="Repos avant l’exercice suivant">`;
+}
+
+/** In a circuit every round has the same target: one row, applied to all rounds, with the rest that follows. */
+function circuitItemEditor(t, it, idx, cfg, last) {
   const type = exById(it.exerciseId)?.type || 'weight';
   const [f1, f2] = FIELDS[type];
   const s = it.sets[0] || {};
+  const withRest = restBetween(cfg);
   return `<div class="card item">
     ${itemHead(t, it, idx)}
-    <div class="sets-head tpl-grid"><span></span><span>${f1.label}</span><span>${f2.key === 'reps' ? 'Reps' : f2.label}</span><span></span></div>
-    <div class="set-row tpl-grid">
+    <div class="sets-head tpl-grid ${withRest ? 'c4' : ''}"><span></span><span>${f1.label}</span><span>${f2.key === 'reps' ? 'Reps' : f2.label}</span><span>${withRest ? (last ? 'Récup fin' : 'Repos') : ''}</span></div>
+    <div class="set-row tpl-grid ${withRest ? 'c4' : ''}">
       <span class="set-tag small-tag">/tour</span>
-      ${setInput(idx, 0, f1, s, true)}${setInput(idx, 0, f2, s, true)}<span></span>
+      ${setInput(idx, 0, f1, s, true)}${setInput(idx, 0, f2, s, true)}${withRest ? circuitRestInput(t, it, idx, cfg, last) : '<span></span>'}
     </div>
     <div class="item-foot">
       <input class="note-input" placeholder="Note (côté, tempo…)" data-bind="tpl-item" data-idx="${idx}" data-field="note" value="${esc(it.note || '')}">
@@ -141,7 +166,7 @@ function circuitItemEditor(t, it, idx) {
 export function blockHeader(name, cfg, action, extra = '') {
   if (!name && !action) return '';
   return `<div class="block-head">
-    <h3 class="block-title">${esc(name || 'Sans bloc')}</h3>
+    <h3 class="block-title">${esc(name || 'Hors bloc')}</h3>
     ${action ? `<button type="button" class="chip-btn ${cfg ? 'on' : ''}" data-action="${action}" data-block="${esc(name)}" ${extra}>${icon(cfg ? 'repeat' : 'more')} ${cfg ? esc(FORMATS[cfg.format]?.label || 'Circuit') : 'Format'}</button>` : ''}
   </div>
   ${cfg ? `<p class="circuit-sub">${esc(circuitLabel(cfg))}</p>` : ''}`;
@@ -152,7 +177,7 @@ export function blockRecap(items, cfg) {
   const strength = items.filter((it) => (exById(it.exerciseId)?.type || 'weight') !== 'cardio');
   if (!strength.length) return '';
   const { all, work } = setTotals(strength);
-  return `<div class="recap"><span>Total séries <strong>${all}</strong></span><span>Hors séries MEC <strong>${work}</strong></span></div>`;
+  return `<div class="recap"><span>Total séries <strong>${all}</strong></span><span>Hors séries E / MEC <strong>${work}</strong></span></div>`;
 }
 
 /** "+ Exercice dans ce bloc / ce circuit": inserts right after the block's last item. */
@@ -175,8 +200,9 @@ function editorView() {
   const blocks = groupBlocks(t.items).map((g) => {
     const cfg = blockCfg(t, g.name);
     const its = g.items.map((x) => x.it);
-    return `${blockHeader(g.name, cfg, strength ? 'tpl-block' : '')}
-      ${g.items.map(({ it, idx }) => (cfg ? circuitItemEditor(t, it, idx) : itemEditor(t, it, idx))).join('')}
+    const lastIdx = g.items.at(-1).idx;
+    return `${blockHeader(g.name, cfg, strength ? 'tpl-block' : '', `data-at="${g.items[0].idx}"`)}
+      ${g.items.map(({ it, idx }) => (cfg ? circuitItemEditor(t, it, idx, cfg, idx === lastIdx) : itemEditor(t, it, idx))).join('')}
       ${addInBlockBtn('tpl-add-item', g, cfg)}
       ${blockRecap(its, cfg)}`;
   }).join('');
@@ -199,7 +225,7 @@ function editorView() {
     <label class="field"><span>Notes</span><textarea rows="2" data-bind="tpl" data-field="notes" placeholder="Consignes…">${esc(t.notes || '')}</textarea></label>
   </div>
   ${strength ? `<p class="totals">Total : ${totalSetCount(t)} séries · <strong>${workSetCount(t)} hors échauffement</strong>
-    <span class="muted small">— touche le numéro d’une série pour la passer en montée en charge (flamme). « Format » transforme un bloc en circuit (tours, EMOM, AMRAP…).</span></p>` : ''}
+    <span class="muted small">— touche le numéro d’une série pour en changer le type : travail → E (échauffement) → MEC (montée en charge, flamme). « Format » renomme un bloc ou le transforme en circuit (tours, EMOM, AMRAP…). ${icon('move')} déplace un exercice n’importe où (dans un bloc, un circuit ou seul). ${icon('timer')} = repos, vide = automatique ; « 1:30 », « 3 min » ou « 45 » (s).</span></p>` : ''}
   ${blocks}
   <button type="button" class="btn btn-secondary btn-block" data-action="tpl-add-item">${icon('plus')} Ajouter un exercice</button>
   <div class="split-actions">
@@ -278,26 +304,51 @@ commit({
       refresh();
     }
   },
-  'tpl-block-name': (el) => {
+  'tpl-rest': (el) => {
     const t = current();
-    const it = t.items[+el.dataset.idx];
-    const old = it.block || '';
-    const name = el.value.trim();
-    if (name === old) return;
-    it.block = name;
-    // Keep the circuit settings when the last item of a block is renamed.
-    if (t.blocks?.[old] && !t.items.some((x) => (x.block || '') === old)) {
-      t.blocks[name] ??= t.blocks[old];
-      delete t.blocks[old];
+    const v = parseRest(el.value);
+    if (el.value.trim() && v == null) {
+      toast('Repos : écris par ex. 30, 1:30 ou 3 min');
+      return refresh();
+    }
+    if (el.dataset.block != null) {
+      const cfg = blockCfg(t, el.dataset.block);
+      if (cfg) cfg.restSec = v ?? 0;
+    } else {
+      const it = t.items[+el.dataset.idx];
+      if (v == null && !blockCfg(t, it.block)) delete it.rest;
+      else it.rest = v ?? 0;
     }
     save();
     refresh();
   },
 });
 
-// ---------- Block format (classic / circuit) ----------
+// ---------- Block format (name, classic / circuit) ----------
 
-let blockEdit = null; // { name, cfg }
+let blockEdit = null; // { name, newName, at, cfg, rounds }
+
+/** Items of the block whose first item is at index `at` (a block = a run of consecutive items with the same name). */
+const groupAt = (t, at) => groupBlocks(t.items).find((g) => g.items[0].idx === at)?.items.map((x) => x.it) || [];
+
+/** Drops circuit settings no item uses any more. */
+export function cleanBlocks(owner) {
+  for (const k of Object.keys(owner.blocks || {})) {
+    if (!(owner.items || owner.entries).some((i) => (i.block || '') === k)) delete owner.blocks[k];
+  }
+}
+
+/** A template item that lands in a circuit gets one identical set per round, and a rest before the next exercise. */
+export function fitItemToBlock(t, it) {
+  const cfg = blockCfg(t, it.block);
+  if (!cfg) return;
+  const others = t.items.filter((i) => i !== it && (i.block || '') === (it.block || ''));
+  const rounds = Math.max(cfg.rounds || 1, ...others.map((i) => i.sets.length));
+  const base = { ...([...it.sets].reverse().find((x) => !x.warmup) || it.sets[0] || defaultSets(exById(it.exerciseId)?.type)[0]) };
+  setSetKind(base, '');
+  it.sets = Array.from({ length: rounds }, () => ({ ...base }));
+  if (restBetween(cfg) && it.rest == null) it.rest = others[0]?.rest ?? 30;
+}
 
 function blockView() {
   const t = current();
@@ -306,31 +357,40 @@ function blockView() {
   const opt = (v, l) => `<button type="button" class="seg-btn ${fmt === v ? 'on' : ''}" data-action="blk-format" data-v="${v}">${l}</button>`;
   const num = (f, label, unit) => `<label class="field"><span>${label}</span>
     <input inputmode="numeric" data-bind="blk" data-field="${f}" value="${esc(c[f] ?? '')}" placeholder="${unit}"></label>`;
-  return `${sheetBar('<button type="button" class="link" data-action="close-sheet">Annuler</button>', blockEdit.name || 'Bloc',
+  const count = groupAt(t, blockEdit.at).length;
+  return `${sheetBar('<button type="button" class="link" data-action="close-sheet">Annuler</button>', blockEdit.name || 'Hors bloc',
     '<button type="button" class="link strong" data-action="blk-save">OK</button>')}
+  <div class="card form">
+    <label class="field"><span>Nom du bloc</span><input data-bind="blk-name" value="${esc(blockEdit.newName)}" placeholder="${c ? 'Circuit' : 'Vide = exercices hors bloc'}"></label>
+  </div>
   <div class="seg wrap">${opt('classic', 'Classique')}${Object.entries(FORMATS).map(([k, f]) => opt(k, f.label)).join('')}</div>
-  <p class="muted small pad">${c ? esc(FORMATS[c.format].hint) : 'Séries classiques : chaque série validée lance le repos (3 min gros exercice, 1 min 30 isolation, 30 s poids du corps).'}</p>
+  <p class="muted small pad">${c ? esc(FORMATS[c.format].hint) : 'Séries classiques : chaque série validée lance le repos (3 min gros exercice, 2 min en MEC, 1 min 30 isolation, 30 s poids du corps), ou celui que tu as réglé sur l’exercice.'}</p>
   ${c ? `<div class="card form">
     <div class="row2">
       ${c.format === 'amrap' ? num('capMin', 'Durée (min)', '12') : num('rounds', 'Tours', '4')}
-      ${num('restSec', c.format === 'emom' ? 'Récup en fin de tour (s)' : 'Récup entre les tours (s)', '30')}
+      <label class="field"><span>Récup en fin de tour</span>
+        <input inputmode="text" autocomplete="off" data-bind="blk-rest" value="${esc(restInput(c.restSec ?? 0))}" placeholder="ex : 3 min"></label>
     </div>
     ${c.format === 'emom' ? `<div class="row2">${num('intervalSec', 'Temps par exercice (s)', '60')}<span></span></div>` : ''}
     ${c.format === 'amrap' ? `<div class="row2">${num('rounds', 'Tours prévus (repère)', '4')}<span></span></div>` : ''}
+    ${restBetween(c) ? '<p class="muted small">Le repos entre deux exercices se règle sur chaque exercice du circuit (case « Repos »).</p>' : ''}
   </div>` : ''}
-  <p class="muted small pad">${t.items.filter((i) => (i.block || '') === blockEdit.name).length} exercice(s) dans ce bloc.</p>`;
+  <p class="muted small pad">${count} exercice${count > 1 ? 's' : ''} dans ce bloc.</p>`;
 }
 
 bind({
   blk: (el) => { blockEdit.cfg[el.dataset.field] = parseNum(el.value); },
+  'blk-rest': (el) => { blockEdit.cfg.restSec = parseRest(el.value) ?? 0; },
+  'blk-name': (el) => { blockEdit.newName = el.value; },
 });
 
 on({
   'tpl-block': (el) => {
     const name = el.dataset.block;
+    const at = +el.dataset.at;
     const cfg = blockCfg(current(), name);
-    const rounds = Math.max(...current().items.filter((i) => (i.block || '') === name).map((i) => i.sets.length), 1);
-    blockEdit = { name, cfg: cfg ? { ...cfg } : null, rounds };
+    const rounds = Math.max(...groupAt(current(), at).map((i) => i.sets.length), 1);
+    blockEdit = { name, newName: name, at, cfg: cfg ? { ...cfg } : null, rounds };
     openSheet(blockView);
   },
   'blk-format': (el) => {
@@ -341,41 +401,183 @@ on({
   },
   'blk-save': () => {
     const t = current();
-    const { name, cfg } = blockEdit;
+    const { name, cfg, at } = blockEdit;
+    const group = groupAt(t, at);
+    const wasCircuit = !!blockCfg(t, name);
+    let newName = (blockEdit.newName || '').trim();
+    if (cfg && !newName) newName = 'Circuit';
     t.blocks ??= {};
-    if (!cfg) delete t.blocks[name];
-    else {
+    group.forEach((it) => { it.block = newName; });
+    if (!cfg) {
+      if (newName) delete t.blocks[newName];
+    } else {
       cfg.rounds = Math.max(1, Math.round(cfg.rounds || 1));
       cfg.restSec = Math.max(0, Math.round(cfg.restSec ?? 0));
       cfg.intervalSec = Math.max(5, Math.round(cfg.intervalSec || 60));
       cfg.capMin = Math.max(1, Math.round(cfg.capMin || 12));
-      t.blocks[name] = cfg;
-      // One set per round, all identical (circuits are planned per round).
-      for (const it of t.items.filter((i) => (i.block || '') === name)) {
-        const base = { ...([...it.sets].reverse().find((s) => !s.warmup) || it.sets[0] || defaultSets(exById(it.exerciseId)?.type)[0]), warmup: false };
-        it.sets = Array.from({ length: cfg.rounds }, () => ({ ...base }));
-      }
+      t.blocks[newName] = cfg;
     }
+    for (const it of group) {
+      // A classic rest override means nothing in a circuit, and the other way round.
+      if (wasCircuit !== !!cfg) delete it.rest;
+      if (cfg) it.sets = it.sets.slice(0, cfg.rounds);
+    }
+    group.forEach((it) => fitItemToBlock(t, it)); // one set per round, all identical
+    cleanBlocks(t);
     save();
     closeSheet();
     refresh();
   },
 });
 
+// ---------- Placement: where an exercise goes (add / move) ----------
+
+let place = null; // { title, verb, exerciseId, note, owner, items, flat, rows, sel, name, cb }
+
+const exLabel = (it) => `${exName(it.exerciseId, it.name)}${it.note ? ` (${it.note})` : ''}`;
+
+/**
+ * Every place an exercise can go, in session order: inside each block or circuit (first, or after one of
+ * its exercises), or alone, outside any block, between blocks. `items` leaves out the exercise being moved.
+ * Returns rows for the <select>: single options and groups of options (one group per block).
+ */
+function placeRows(owner, items) {
+  const groups = groupBlocks(items);
+  const rows = [];
+  const alone = (at, label) => rows.push({ opt: { at, block: '', alone: true, label } });
+  groups.forEach((g, gi) => {
+    const prev = groups[gi - 1];
+    if (g.name && (!prev || prev.name)) alone(g.items[0].idx, prev ? `Seul, entre « ${prev.name} » et « ${g.name} »` : 'Seul, au début de la séance');
+    const cfg = blockCfg(owner, g.name);
+    const where = !g.name ? 'Seul' : cfg ? 'Dans le circuit' : 'Dans le bloc';
+    const opt = (at, label) => ({ at, block: g.name, alone: !g.name, label: `${where} · ${label}` });
+    rows.push({
+      group: !g.name ? 'Hors bloc' : `${cfg ? 'Circuit' : 'Bloc'} · ${g.name}`,
+      opts: [
+        opt(g.items[0].idx, `en premier, avant « ${exLabel(g.items[0].it)} »`),
+        ...g.items.map(({ it, idx }) => opt(idx + 1, `après « ${exLabel(it)} »`)),
+      ],
+    });
+  });
+  if (!groups.length || groups.at(-1).name) alone(items.length, groups.length ? 'Seul, à la fin de la séance' : 'Dans la séance');
+  return rows;
+}
+
+/**
+ * Sheet with a drop-down of every position (blocks and circuits as headings, their exercises inside),
+ * and a preview of the session with the exercise in place. cb({ at, block }) with `at` an index in `items`.
+ */
+export function openPlacement({ owner, items, exerciseId, note = '', preset = null, title = 'Où le placer ?', verb = 'Ajouter' }, cb) {
+  const rows = placeRows(owner, items);
+  const flat = rows.flatMap((r) => (r.group ? r.opts : [r.opt]));
+  let sel = flat.length - 1;
+  if (preset) {
+    const k = flat.findIndex((o) => o.at === preset.at && o.block === (preset.block || ''));
+    if (k >= 0) sel = k;
+  }
+  place = { title, verb, exerciseId, note, owner, items, rows, flat, sel, name: '', cb };
+  openSheet(placeView, { full: true });
+}
+
+function placePreview() {
+  const o = place.flat[place.sel];
+  const block = o.alone ? place.name.trim() : o.block;
+  const list = place.items.map((it) => ({ it }));
+  list.splice(o.at, 0, { it: { exerciseId: place.exerciseId, note: place.note, block }, mine: true });
+  const groups = [];
+  for (const x of list) {
+    const b = x.it.block || '';
+    if (groups.at(-1)?.name === b) groups.at(-1).list.push(x);
+    else groups.push({ name: b, list: [x] });
+  }
+  return groups.map((g) => {
+    const cfg = blockCfg(place.owner, g.name);
+    return `<div class="pv-block ${g.name ? '' : 'alone'}">
+      ${g.name ? `<div class="pv-head">${cfg ? icon('repeat') : ''}${esc(g.name)}</div>` : ''}
+      ${g.list.map((x) => `<div class="pv-ex ${x.mine ? 'mine' : ''}">${x.mine ? icon('arrowUp') : ''}${esc(exLabel(x.it))}</div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+function placeView() {
+  if (!place) return '';
+  const o = place.flat[place.sel];
+  let k = -1;
+  const option = (x) => { k++; return `<option value="${k}" ${k === place.sel ? 'selected' : ''}>${esc(x.label)}</option>`; };
+  const options = place.rows.map((r) => (r.group
+    ? `<optgroup label="${esc(r.group)}">${r.opts.map(option).join('')}</optgroup>`
+    : option(r.opt))).join('');
+  return `${sheetBar('<button type="button" class="link" data-action="close-sheet">Annuler</button>', place.title,
+    `<button type="button" class="link strong" data-action="place-ok">${esc(place.verb)}</button>`)}
+  <p class="place-ex"><strong>${esc(exLabel({ exerciseId: place.exerciseId, note: place.note }))}</strong></p>
+  <div class="card form">
+    <label class="field"><span>Position dans la séance</span><select data-bind="place-sel">${options}</select></label>
+    ${o.alone ? `<label class="field"><span>Nouveau bloc (facultatif)</span>
+      <input data-bind="place-name" value="${esc(place.name)}" placeholder="Ex : Bloc technique · DC barre" autocomplete="off"></label>
+      <p class="muted small">Vide : l’exercice reste seul, hors bloc. Avec un nom, il ouvre un nouveau bloc que « Format » peut passer en circuit.</p>` : ''}
+  </div>
+  <h3 class="section-title">Aperçu</h3>
+  <div class="card pv" id="place-preview">${placePreview()}</div>
+  <button type="button" class="btn btn-primary btn-block" data-action="place-ok">${esc(place.verb)}</button>`;
+}
+
+bind({
+  'place-sel': (el) => {
+    place.sel = +el.value;
+    refresh();
+  },
+  'place-name': (el) => {
+    place.name = el.value;
+    const pv = document.getElementById('place-preview');
+    if (pv) pv.innerHTML = placePreview();
+  },
+});
+
+on({
+  'place-ok': () => {
+    const o = place.flat[place.sel];
+    const { cb } = place;
+    const res = { at: o.at, block: o.alone ? place.name.trim() : o.block };
+    place = null;
+    closeSheet();
+    cb(res);
+  },
+});
+
+// ---------- Editor actions ----------
+
 on({
   'edit-template': (el) => openTemplateEditor(el.dataset.id),
   'new-template': (el) => openTemplateEditor(newTemplate(Number(el.dataset.day) || 0).id),
+  // « + Ajouter un exercice » (end of the session by default) or « + Exercice dans ce bloc / ce circuit » (end of that block).
   'tpl-add-item': (el) => {
     const t = current();
-    const inBlock = el.dataset.block != null;
+    const preset = el.dataset.at != null ? { at: +el.dataset.at, block: el.dataset.block } : null;
     openExercisePicker((exId) => {
-      const type = exById(exId)?.type ?? 'weight';
-      const block = inBlock ? el.dataset.block : (t.items.at(-1)?.block ?? '');
-      const cfg = blockCfg(t, block);
-      const rounds = cfg ? Math.max(cfg.rounds || 1, ...t.items.filter((i) => (i.block || '') === block).map((i) => i.sets.length)) : 0;
-      const sets = cfg ? Array.from({ length: rounds }, () => ({ ...defaultSets(type)[0] })) : defaultSets(type);
-      const at = inBlock ? Math.min(+el.dataset.at, t.items.length) : t.items.length;
-      t.items.splice(at, 0, { id: uid(), exerciseId: exId, block, sets, note: '' });
+      openPlacement({ owner: t, items: t.items, exerciseId: exId, preset }, ({ at, block }) => {
+        const it = { id: uid(), exerciseId: exId, block, sets: defaultSets(exById(exId)?.type ?? 'weight'), note: '' };
+        t.items.splice(Math.min(at, t.items.length), 0, it);
+        fitItemToBlock(t, it);
+        save();
+        refresh();
+      });
+    });
+  },
+  'tpl-place': (el) => {
+    const t = current();
+    const idx = +el.dataset.idx;
+    const it = t.items[idx];
+    openPlacement({
+      owner: t, items: t.items.filter((x) => x !== it), exerciseId: it.exerciseId, note: it.note,
+      preset: { at: idx, block: it.block || '' }, title: 'Déplacer', verb: 'Déplacer',
+    }, ({ at, block }) => {
+      const was = !!blockCfg(t, it.block);
+      t.items.splice(t.items.indexOf(it), 1);
+      it.block = block;
+      if (was !== !!blockCfg(t, block)) delete it.rest;
+      t.items.splice(Math.min(at, t.items.length), 0, it);
+      fitItemToBlock(t, it);
+      cleanBlocks(t);
       save();
       refresh();
     });
@@ -384,7 +586,7 @@ on({
     const items = current().items;
     const i = +el.dataset.idx;
     const j = i + Number(el.dataset.dir);
-    if (j < 0 || j >= items.length) return;
+    if (!sameBlock(items, i, j)) return;
     [items[i], items[j]] = [items[j], items[i]];
     save();
     refresh();
@@ -394,13 +596,16 @@ on({
     const it = t.items[+el.dataset.idx];
     if (!(await confirmSheet(`Retirer « ${exById(it.exerciseId)?.name ?? 'cet exercice'} » de la séance ?`, '', 'Retirer'))) return;
     t.items.splice(+el.dataset.idx, 1);
+    cleanBlocks(t);
     save();
     refresh();
   },
   'tpl-add-set': (el) => {
     const it = current().items[+el.dataset.idx];
     const last = [...it.sets].reverse().find((s) => !s.warmup) || it.sets.at(-1);
-    it.sets.push(last ? { ...last, warmup: false } : defaultSets(exById(it.exerciseId)?.type)[0]);
+    const set = last ? { ...last } : defaultSets(exById(it.exerciseId)?.type)[0];
+    setSetKind(set, '');
+    it.sets.push(set);
     save();
     refresh();
   },
@@ -409,9 +614,10 @@ on({
     save();
     refresh();
   },
+  // Travail → E (échauffement) → MEC (montée en charge) → travail.
   'tpl-toggle-warm': (el) => {
     const s = current().items[+el.dataset.idx].sets[+el.dataset.j];
-    s.warmup = !s.warmup;
+    setSetKind(s, nextSetKind(setKind(s)));
     save();
     refresh();
   },

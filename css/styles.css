@@ -677,3 +677,25 @@ b.up, b.down { font-weight: 800; }
 .stp-all { font-size: 14px; padding: 8px 2px 0; }
 .stp-all .ic { width: 15px; height: 15px; }
 .add-in-block { display: flex; margin: 0 0 8px 4px; }
+
+/* ---------- Set kinds (E / MEC), rests, placement ---------- */
+
+.set-row.warm.wu-e .set-tag { background: color-mix(in srgb, #64d2ff 22%, transparent); color: #0a84ff; }
+.tag-e { font-size: 14px; font-weight: 800; }
+.tpl-grid.c4 { grid-template-columns: 34px 1fr 1fr 1fr; }
+.rest-mini { display: inline-flex; align-items: center; gap: 2px; flex: none; color: var(--text2); }
+.rest-mini .ic { width: 16px; height: 16px; }
+.rest-mini .num { width: 58px; }
+.cx-rest { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-text); font-size: 12px; font-weight: 600; }
+.cx-rest .ic { width: 13px; height: 13px; }
+
+.place-ex { margin: 4px 4px 10px; font-size: 17px; }
+.pv { padding: 8px 12px; }
+.pv-block + .pv-block { border-top: 0.5px solid var(--sep); }
+.pv-block { padding: 6px 0; }
+.pv-head { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text2); margin-bottom: 2px; }
+.pv-head .ic { width: 14px; height: 14px; color: var(--accent-text); }
+.pv-block:not(.alone) .pv-ex { padding-left: 12px; }
+.pv-ex { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 14px; color: var(--text2); }
+.pv-ex.mine { color: var(--accent-text); font-weight: 700; }
+.pv-ex .ic { width: 14px; height: 14px; transform: rotate(90deg); }
